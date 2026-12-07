@@ -1,0 +1,22 @@
+# secrets (database passwords) - never commit
+.env
+**/.env
+
+# python
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.venv/
+venv/
+
+# QGIS temporary / lock files
+*.qgs~
+*.qgz~
+*.qgd
+.~lock.*
+
+# large / regenerable data (not needed to open the QGIS project)
+data/raw/vectors/master_plan.gpkg
+data/processed/*/tiles/
+data/processed/*/reprojected.tif
+data/rag/raw/

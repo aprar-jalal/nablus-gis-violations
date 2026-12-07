@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>مساعد التخطيط العمراني - نابلس</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/vendor/leaflet.css">
+<script src="/static/vendor/leaflet.js"></script>
+<script src="/static/vendor/marked.min.js"></script>
+<style>
+  :root{
+    --bg:#f4f1ea; --panel:#fffdf8; --ink:#1f2a2e; --muted:#6b7570; --line:#e3ddd0;
+    --accent:#0f5c4d; --accent-2:#c8742a; --red:#c0392b; --yellow:#e0a526; --green:#2e8b57;
+    --shadow:0 1px 2px rgba(30,40,35,.06),0 4px 14px rgba(30,40,35,.06);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);
+    font-family:"IBM Plex Sans Arabic",system-ui,sans-serif;font-size:15px}
+  .app{display:grid;grid-template-rows:auto auto 1fr;height:100vh}
+  header{display:flex;align-items:center;gap:14px;padding:12px 20px;background:var(--accent);color:#fff}
+  header .logo{width:34px;height:34px;border-radius:8px;background:#fff2;display:grid;place-items:center;font-weight:700}
+  header h1{font-size:18px;margin:0;font-weight:600}
+  header .sub{font-size:12.5px;opacity:.8}
+  .status{margin-inline-start:auto;display:flex;gap:8px;flex-wrap:wrap}
+  .pill{font-size:12px;padding:4px 10px;border-radius:999px;background:#ffffff1f;display:flex;align-items:center;gap:6px}
+  .dot{width:8px;height:8px;border-radius:50%;background:#bbb}
+  .dot.ok{background:#6ee7a8}.dot.bad{background:#ff8a7a}.dot.wait{background:#ffd27a}
+  .kpis{display:grid;grid-template-columns:repeat(7,1fr);gap:10px;padding:12px 20px 0}
+  .kpi{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 14px;box-shadow:var(--shadow)}
+  .kpi .v{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
+  .kpi .l{font-size:12px;color:var(--muted)}
+  .kpi.red .v{color:var(--red)}.kpi.yellow .v{color:#b07d0e}
+  main{display:grid;grid-template-columns:minmax(380px,40%) 1fr;gap:12px;padding:12px 20px 16px;min-height:0}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);min-height:0}
+  /* chat */
+  .chat{display:flex;flex-direction:column;overflow:hidden}
+  .chat-h{padding:12px 16px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}
+  .chat-h b{font-weight:600}.chat-h button{border:0;background:none;color:var(--muted);cursor:pointer;font:inherit;font-size:12.5px}
+  .msgs{flex:1;overflow:auto;padding:14px 16px;display:flex;flex-direction:column;gap:12px}
+  .msg{max-width:94%;line-height:1.75}
+  .msg.user{align-self:flex-start;background:var(--accent);color:#fff;padding:9px 14px;border-radius:14px 14px 14px 4px}
+  .msg.bot{align-self:stretch}
+  .msg.bot .body{background:#fff;border:1px solid var(--line);border-radius:14px 14px 4px 14px;padding:12px 16px}
+  .msg.bot .body table{border-collapse:collapse;margin:6px 0;font-size:13.5px}
+  .msg.bot .body td,.msg.bot .body th{border:1px solid var(--line);padding:4px 8px}
+  .msg.bot .body h3,.msg.bot .body h4{margin:.6em 0 .3em;font-size:15px}
+  .msg.bot .body p{margin:.35em 0}.msg.bot .body ul{margin:.3em 0;padding-inline-start:20px}
+  .meta{font-size:12px;color:var(--muted);margin-top:6px;display:flex;gap:10px;flex-wrap:wrap}
+  details{margin-top:6px;font-size:13px}
+  details summary{cursor:pointer;color:var(--accent);font-weight:500}
+  .step{border-inline-start:3px solid var(--accent-2);padding:4px 10px;margin:6px 0;background:#faf6ee;border-radius:6px}
+  .step code{font-size:12px;direction:ltr;display:block;text-align:left;white-space:pre-wrap;color:#444}
+  .cite{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:6px 0;background:#fbfaf6}
+  .cite a{color:var(--accent);font-weight:600;text-decoration:none}
+  .cite p{margin:4px 0 0;color:#444;font-size:12.5px}
+  .src{font-size:12.5px;color:#444}
+  .typing{color:var(--muted);font-size:13.5px;display:flex;gap:8px;align-items:center}
+  .typing i{width:7px;height:7px;border-radius:50%;background:var(--accent);animation:b 1s infinite}
+  .typing i:nth-child(2){animation-delay:.15s}.typing i:nth-child(3){animation-delay:.3s}
+  @keyframes b{0%,100%{opacity:.25}50%{opacity:1}}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;padding:0 16px 10px}
+  .chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 11px;font:inherit;font-size:12.5px;cursor:pointer;color:var(--ink)}
+  .chip:hover{border-color:var(--accent);color:var(--accent)}
+  form{display:flex;gap:8px;padding:12px 16px;border-top:1px solid var(--line)}
+  textarea{flex:1;resize:none;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font:inherit;height:46px;background:#fff}
+  textarea:focus{outline:2px solid #0f5c4d44;border-color:var(--accent)}
+  form button{background:var(--accent);color:#fff;border:0;border-radius:10px;padding:0 18px;font:inherit;font-weight:600;cursor:pointer}
+  form button:disabled{opacity:.5;cursor:default}
+  /* map */
+  .mapwrap{position:relative;overflow:hidden}
+  #map{position:absolute;inset:0;border-radius:14px}
+  .legend{position:absolute;bottom:14px;left:14px;z-index:500;background:#fffdf8ee;border:1px solid var(--line);
+    border-radius:10px;padding:8px 10px;font-size:12px;max-height:45%;overflow:auto;min-width:170px;box-shadow:var(--shadow)}
+  .legend b{display:block;margin-bottom:4px}
+  .legend div{display:flex;align-items:center;gap:6px;margin:2px 0}
+  .legend span{width:14px;height:10px;border-radius:2px;display:inline-block;border:1px solid #0002}
+  .leaflet-container{font-family:inherit}
+  .leaflet-popup-content{direction:rtl;text-align:right;font-size:13px;line-height:1.6}
+  .qmark{background:var(--accent-2);border:3px solid #fff;border-radius:50%;box-shadow:0 0 0 2px var(--accent-2)}
+  .studyctl{background:#fffdf8f0;border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:12.5px;
+    box-shadow:var(--shadow);min-width:190px;direction:rtl}
+  .studyctl button{width:100%;background:var(--accent);color:#fff;border:0;border-radius:8px;padding:6px;font:inherit;cursor:pointer;margin-bottom:6px}
+  .studyctl label{display:flex;align-items:center;gap:6px;margin:3px 0}
+  .studyctl .yrs{display:flex;justify-content:space-between;font-weight:600;margin-top:4px}
+  .studyctl input[type=range]{width:100%}
+  .risklbl{background:#fffffff0;border:1px solid #0003;border-radius:4px;padding:0 4px;font-size:11px;font-weight:700;
+    box-shadow:none;direction:ltr}
+  .risklbl::before{display:none}
+  .hide-lbl .risklbl{display:none}
+  @media (max-width:1000px){.kpis{grid-template-columns:repeat(3,1fr)}main{grid-template-columns:1fr;grid-template-rows:60vh 70vh}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="logo">ن</div>
+    <div>
+      <h1>مساعد التخطيط العمراني - نابلس</h1>
+      <div class="sub">GIS + MCP + RAG + LLM · المخطط الهيكلي المصادق، بيانات OSM، الأنظمة والقوانين</div>
+    </div>
+    <div class="status">
+      <div class="pill"><span class="dot wait" id="st-llm"></span><span id="st-llm-t">LLM</span></div>
+      <div class="pill"><span class="dot wait" id="st-db"></span>PostGIS</div>
+      <div class="pill"><span class="dot wait" id="st-rag"></span><span id="st-rag-t">RAG</span></div>
+      <div class="pill"><span class="dot wait" id="st-mcp"></span><span id="st-mcp-t">MCP</span></div>
+    </div>
+  </header>
+
+  <section class="kpis">
+    <div class="kpi"><div class="v" id="k-area">–</div><div class="l">مساحة المخطط (كم²)</div></div>
+    <div class="kpi"><div class="v" id="k-new">–</div><div class="l">مبانٍ جديدة 2022-2026 (منطقة الدراسة)</div></div>
+    <div class="kpi red"><div class="v" id="k-red">–</div><div class="l">خطورة عالية (أحمر)</div></div>
+    <div class="kpi yellow"><div class="v" id="k-yel">–</div><div class="l">تحتاج مراجعة (أصفر)</div></div>
+    <div class="kpi"><div class="v" id="k-sch">–</div><div class="l">مدارس ورياض أطفال</div></div>
+    <div class="kpi"><div class="v" id="k-hl">–</div><div class="l">مرافق صحية</div></div>
+    <div class="kpi"><div class="v" id="k-pk">–</div><div class="l">حدائق قائمة (دونم)</div></div>
+  </section>
+
+  <main>
+    <section class="card chat">
+      <div class="chat-h"><b>اسأل عن نابلس</b><button id="clear">محادثة جديدة</button></div>
+      <div class="msgs" id="msgs">
+        <div class="msg bot"><div class="body">
+          مرحباً! أستطيع الإجابة عن أسئلة التخطيط في مدينة نابلس اعتماداً على <b>المخطط الهيكلي المصادق</b>،
+          و<b>بيانات الخرائط</b> (طرق، مدارس، مراكز صحية، حدائق)، و<b>نتائج كشف المخالفات</b>،
+          و<b>الأنظمة والقوانين</b> مع ذكر رقم المادة. جرّب أحد الأسئلة أدناه.
+        </div></div>
+      </div>
+      <div class="chips" id="chips"></div>
+      <form id="f">
+        <textarea id="q" placeholder="اكتب سؤالك هنا…  (Enter للإرسال)"></textarea>
+        <button id="send">إرسال</button>
+      </form>
+    </section>
+
+    <section class="card mapwrap">
+      <div id="map"></div>
+      <div class="legend" id="legend"></div>
+    </section>
+  </main>
+</div>
+
+<script>
+const EXAMPLES = [
+  "ما هو استعمال الأرض عند الحرم الجديد لجامعة النجاح؟ وما أقرب مدرسة ومركز صحي؟",
+  "ما الارتدادات ونسبة البناء المسموحة في منطقة سكن ب حسب النظام؟",
+  "ما هي المباني ذات الخطورة العالية ولماذا؟",
+  "ما توزيع استعمالات الأراضي في نابلس؟",
+  "كم مدرسة تقع ضمن 1 كم من دوار الشهداء؟",
+  "هل يجوز البناء على أرض مخصصة كشارع مصدق؟ وما عقوبة البناء دون ترخيص؟"
+];
+
+/* ---------------- land-use colours (same scheme as QGIS) ---------------- */
+const LU = [["شارع","#bdbdbd"],["طريق","#d9d9d9"],["مواقف","#9e9e9e"],["تجاري","#e31a1c"],["مركز","#e31a1c"],
+  ["صناع","#8e44ad"],["حرف","#b07cc6"],["زراع","#b8e186"],["حديقة","#33a02c"],["خضراء","#33a02c"],["ملاعب","#66bd63"],
+  ["مباني عامة","#1f78b4"],["دولة","#a6cee3"],["مقابر","#636363"],["أثار","#8c510a"],["اثار","#8c510a"],
+  ["البلدة القديمة","#bf812d"],["واد","#4dd0e1"],["مخيم","#f4a6c6"],["فنادق","#fb9a99"],["سياح","#fb9a99"],
+  ["سكن أ","#fdae61"],["سكن ا","#fdae61"],["سكن ب","#fee08b"],["سكن ج","#fff3b0"],["سكن د","#fffbe0"],["سكن","#fee08b"]];
+const luColor = v => (LU.find(([k]) => (v||"").includes(k)) || [0,"#f0e6d2"])[1];
+const RISK = {Red:"#c0392b", Yellow:"#e0a526", Green:"#2e8b57"};
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+/* ---------------- map ---------------- */
+const map = L.map("map", {zoomControl:true}).setView([32.2211, 35.2544], 13);
+const osm = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
+  {maxZoom:19, attribution:"© OpenStreetMap contributors"}).addTo(map);
+const sat = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+  {maxZoom:19, attribution:"Esri World Imagery"});
+const popup = p => Object.entries(p).filter(([k,v]) => !k.startsWith("_") && v !== null && v !== "")
+  .map(([k,v]) => `<b>${esc(k)}:</b> ${esc(v)}`).join("<br>");
+
+const overlays = {};
+const LAYER_STYLE = {
+  boundary: {name:"حدود المخطط", on:true, opts:{style:{color:"#7a0019", weight:2.5, dashArray:"6 5", fill:false}}},
+  landuse:  {name:"استعمالات الأراضي (المخطط الهيكلي)", on:true,
+             opts:{style:f => ({color:"#fff", weight:.3, fillOpacity:.55, fillColor:luColor(f.properties.landuse_arabic)})}},
+  roads:    {name:"الطرق (OSM)", on:false, opts:{style:f => {
+              const h=f.properties.highway; const main=["motorway","trunk","primary","primary_link","trunk_link"].includes(h);
+              const sec=["secondary","tertiary","secondary_link","tertiary_link"].includes(h);
+              return {color: main?"#c0392b":sec?"#e67e22":"#666", weight: main?3:sec?2:.8, opacity:.9};}}},
+  parks:    {name:"الحدائق (OSM)", on:false, opts:{style:{color:"#00441b", weight:1, fillColor:"#1a9850", fillOpacity:.7}}},
+  schools:  {name:"المدارس (OSM)", on:true, opts:{pointToLayer:(f,ll)=>L.circleMarker(ll,{radius:5,color:"#fff",weight:1.5,fillColor:"#1f78b4",fillOpacity:1})}},
+  health:   {name:"المرافق الصحية (OSM)", on:true, opts:{pointToLayer:(f,ll)=>L.circleMarker(ll,{radius:5,color:"#fff",weight:1.5,fillColor:"#e31a1c",fillOpacity:1})}},
+  risk:     {name:"خطورة المخالفات 2022-2026", on:true, opts:{style:f=>({color:RISK[f.properties.risk]||"#555", weight:2, fillColor:RISK[f.properties.risk]||"#555", fillOpacity:.75})}},
+};
+const ctrl = L.control.layers({"خريطة OSM":osm, "صور فضائية":sat}, {}, {collapsed:true, position:"topleft"}).addTo(map);
+
+async function loadLayers(){
+  for (const [key, cfg] of Object.entries(LAYER_STYLE)){
+    try{
+      const gj = await (await fetch(`/api/layers/${key}`)).json();
+      if (!gj.features) continue;
+      const lyr = L.geoJSON(gj, {...cfg.opts, onEachFeature:(f,l)=>{
+        l.bindPopup(popup(f.properties));
+        if (key === "risk" && f.properties.risk_score >= 20)
+          l.bindTooltip(`#${f.properties.building_id} ${f.properties.risk_score}%`,
+                        {permanent:true, direction:"right", offset:[6,0], className:"risklbl"});
+      }});
+      overlays[key] = lyr; ctrl.addOverlay(lyr, cfg.name);
+      if (cfg.on) lyr.addTo(map);
+      if (key === "boundary") map.fitBounds(lyr.getBounds(), {padding:[10,10]});
+    }catch(e){ console.warn("layer", key, e); }
+  }
+  overlays.risk && overlays.risk.bringToFront();
+}
+
+/* ---------------- study area + 2022/2026 imagery (as in QGIS) ---------------- */
+map.createPane("imagery"); map.getPane("imagery").style.zIndex = 350;      // under the vector layers
+let studyLayer = null, img22 = null, img26 = null;
+async function loadStudyArea(){
+  try{
+    const d = await (await fetch("/static/data/study_v2.json")).json();
+    const b = y => [[d[y].south, d[y].west], [d[y].north, d[y].east]];
+    img22 = L.imageOverlay("/static/data/img_2022.webp", b("2022"), {pane:"imagery", opacity:1});
+    img26 = L.imageOverlay("/static/data/img_2026.webp", b("2026"), {pane:"imagery", opacity:1});
+    studyLayer = L.geoJSON(d.study_area, {style:{color:"#ffe600", weight:3, fill:false}, interactive:false});
+    ctrl.addOverlay(studyLayer, "منطقة الدراسة"); ctrl.addOverlay(img26, "صورة فضائية 2026"); ctrl.addOverlay(img22, "صورة فضائية 2022");
+    studyLayer.addTo(map); img22.addTo(map); img26.addTo(map);
+  }catch(e){ console.warn("study area", e); }
+}
+const StudyCtl = L.Control.extend({ onAdd(){
+  const div = L.DomUtil.create("div", "studyctl");
+  div.innerHTML = `<button id="goStudy">منطقة الدراسة</button>
+    <label><input type="checkbox" id="showImg" checked> إظهار الصور الفضائية</label>
+    <label><input type="checkbox" id="showLu" checked> استعمالات الأراضي فوق الصور</label>
+    <div class="yrs" dir="ltr"><span>2022</span><span>2026</span></div>
+    <input type="range" id="swipe" dir="ltr" min="0" max="100" value="100" title="اسحب للمقارنة بين 2022 و 2026">`;
+  L.DomEvent.disableClickPropagation(div); L.DomEvent.disableScrollPropagation(div);
+  return div; }});
+new StudyCtl({position:"topright"}).addTo(map);
+document.getElementById("goStudy").onclick = () => {
+  if (studyLayer) map.fitBounds(studyLayer.getBounds(), {padding:[20,20]});
+  [img22, img26, studyLayer, overlays.risk].forEach(l => l && !map.hasLayer(l) && l.addTo(map));
+  document.getElementById("showImg").checked = true;
+};
+document.getElementById("showImg").onchange = e => [img22, img26].forEach(l => l && (e.target.checked ? l.addTo(map) : map.removeLayer(l)));
+document.getElementById("showLu").onchange = e => overlays.landuse && (e.target.checked ? overlays.landuse.addTo(map) : map.removeLayer(overlays.landuse));
+document.getElementById("swipe").oninput = e => img26 && img26.setOpacity(e.target.value / 100);
+const lblToggle = () => map.getContainer().classList.toggle("hide-lbl", map.getZoom() < 16);
+map.on("zoomend", lblToggle); lblToggle();
+
+function legend(){
+  const items = [["سكن أ","#fdae61"],["سكن ب","#fee08b"],["سكن ج","#fff3b0"],["تجاري","#e31a1c"],["صناعي/حرفي","#8e44ad"],
+    ["مباني عامة","#1f78b4"],["أراضي دولة","#a6cee3"],["زراعي","#b8e186"],["حديقة/خضراء","#33a02c"],["شارع مصدق","#bdbdbd"],
+    ["البلدة القديمة/آثار","#bf812d"],["مخيم","#f4a6c6"]];
+  document.getElementById("legend").innerHTML = "<b>استعمالات الأراضي</b>" +
+    items.map(([n,c])=>`<div><span style="background:${c}"></span>${n}</div>`).join("") +
+    "<b style='margin-top:6px'>المخالفات</b>" + Object.entries({Red:"أحمر - خطورة عالية",Yellow:"أصفر - مراجعة",Green:"أخضر - منخفضة"})
+    .map(([k,n])=>`<div><span style="background:${RISK[k]}"></span>${n}</div>`).join("") +
+    "<div><span style='background:#1f78b4;border-radius:50%'></span>مدرسة</div><div><span style='background:#e31a1c;border-radius:50%'></span>مرفق صحي</div>" +
+    "<div><span style='background:#c8742a;border-radius:50%'></span>نتائج السؤال</div>" +
+    "<div><span style='background:none;border:2px solid #ffe600'></span>منطقة الدراسة</div>";
+}
+
+let resultLayer = null;
+function showResults(fc){
+  if (resultLayer) map.removeLayer(resultLayer);
+  if (!fc || !fc.features || !fc.features.length) return;
+  resultLayer = L.geoJSON(fc, {
+    style:{color:"#c8742a", weight:3, fillColor:"#c8742a", fillOpacity:.35},
+    pointToLayer:(f,ll)=> f.properties._query
+      ? L.marker(ll, {icon:L.divIcon({className:"qmark", iconSize:[16,16]})})
+      : L.circleMarker(ll, {radius:7, color:"#fff", weight:2, fillColor:"#c8742a", fillOpacity:1}),
+    onEachFeature:(f,l)=>{ l.bindPopup((f.properties._label?`<b>${esc(f.properties._label)}</b><br>`:"") + popup(f.properties));
+      if (f.properties._label) l.bindTooltip(esc(f.properties._label), {direction:"top"}); }
+  }).addTo(map);
+  const b = resultLayer.getBounds();
+  if (b.isValid()) map.fitBounds(b, {padding:[60,60], maxZoom:17});
+}
+
+/* ---------------- KPIs + status ---------------- */
+async function loadStats(){
+  try{
+    const s = await (await fetch("/api/stats")).json();
+    const set = (id,v)=> document.getElementById(id).textContent = (v ?? "–").toLocaleString("ar-EG");
+    set("k-area", s.area_km2); set("k-new", s.new_buildings);
+    set("k-red", s.risk?.Red || 0); set("k-yel", s.risk?.Yellow || 0);
+    set("k-sch", s.schools); set("k-hl", s.health); set("k-pk", s.parks_dunum);
+  }catch(e){ console.warn(e); }
+}
+async function loadHealth(){
+  const dot=(id,ok)=>{const d=document.getElementById(id); d.className="dot "+(ok?"ok":"bad");};
+  try{
+    const h = await (await fetch("/api/health")).json();
+    dot("st-llm", h.ollama==="ok" && h.model_installed);
+    document.getElementById("st-llm-t").textContent = "Ollama · " + h.model + (h.ollama!=="ok" ? " (متوقف)" : h.model_installed ? "" : " (غير مثبت)");
+    dot("st-db", String(h.database).startsWith("ok"));
+    dot("st-rag", String(h.rag).startsWith("ok"));
+    document.getElementById("st-rag-t").textContent = "RAG · " + (String(h.rag).match(/\d+/)?.[0] ? h.rag.match(/\d+/)[0] + " مقطع" : "غير مبني");
+    dot("st-mcp", (h.mcp_tools||[]).length > 0);
+    document.getElementById("st-mcp-t").textContent = "MCP · " + (h.mcp_tools||[]).length + " أداة";
+  }catch(e){ ["st-llm","st-db","st-rag","st-mcp"].forEach(i=>dot(i,false)); }
+}
+
+/* ---------------- chat ---------------- */
+const msgs = document.getElementById("msgs"), q = document.getElementById("q"), send = document.getElementById("send");
+let history = [];
+function add(html, cls){ const d=document.createElement("div"); d.className="msg "+cls; d.innerHTML=html; msgs.appendChild(d); msgs.scrollTop=msgs.scrollHeight; return d; }
+
+function renderAnswer(r){
+  const steps = (r.steps||[]).map(s=>`<div class="step"><b>${esc(s.tool)}</b> · ${s.ms} ms ${s.error?'<span style="color:#c0392b">· خطأ</span>':''}
+      <code>${esc(JSON.stringify(s.args))}</code></div>`).join("");
+  const cites = (r.citations||[]).map(c=>`<div class="cite"><a href="${esc(c.url)}" target="_blank">${esc(c.citation)}</a>
+      <p>${esc(c.snippet)}…</p></div>`).join("");
+  const srcs = (r.sources||[]).map(s=>`<div class="src">• ${esc(s.title||s.layer)} — ${esc(s.source||"")}${s.data_date?` (${esc(s.data_date)})`:""}</div>`).join("");
+  return `<div class="body">${marked.parse(r.answer || "لم يتم توليد إجابة.")}</div>
+    <div class="meta"><span>${esc(r.model)}</span><span>${r.seconds} ث</span><span>${(r.steps||[]).length} استدعاء أداة</span>
+      ${r.map?.features?.length ? `<span>${r.map.features.length} عنصر على الخريطة</span>`:""}</div>
+    ${cites?`<details open><summary>النصوص القانونية المستخدمة (${r.citations.length})</summary>${cites}</details>`:""}
+    ${srcs?`<details><summary>مصادر البيانات</summary>${srcs}</details>`:""}
+    ${steps?`<details><summary>خطوات الأدوات (MCP)</summary>${steps}</details>`:""}`;
+}
+
+async function ask(text){
+  if (!text.trim()) return;
+  document.getElementById("chips").style.display = "none";
+  add(esc(text), "user");
+  const wait = add('<div class="typing"><i></i><i></i><i></i> يفكر ويستعلم من قاعدة البيانات والأنظمة…</div>', "bot");
+  send.disabled = true; q.value = "";
+  try{
+    const res = await fetch("/api/chat", {method:"POST", headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({message:text, history})});
+    const r = await res.json();
+    if (!res.ok) throw new Error(r.detail || res.statusText);
+    wait.innerHTML = renderAnswer(r);
+    showResults(r.map);
+    history.push({role:"user", content:text}, {role:"assistant", content:r.answer||""});
+  }catch(e){
+    wait.innerHTML = `<div class="body" style="border-color:#c0392b">⚠️ ${esc(e.message)}</div>`;
+  }
+  send.disabled = false; msgs.scrollTop = msgs.scrollHeight; q.focus();
+}
+
+document.getElementById("f").addEventListener("submit", e => { e.preventDefault(); ask(q.value); });
+q.addEventListener("keydown", e => { if (e.key==="Enter" && !e.shiftKey){ e.preventDefault(); ask(q.value); } });
+document.getElementById("clear").onclick = () => { history=[]; msgs.innerHTML=""; add('<div class="body">محادثة جديدة. اسأل ما تشاء عن نابلس.</div>',"bot"); showResults(null);
+  document.getElementById("chips").style.display = "flex"; };
+document.getElementById("chips").innerHTML = EXAMPLES.map(e=>`<button class="chip">${esc(e)}</button>`).join("");
+document.querySelectorAll(".chip").forEach(b => b.onclick = () => ask(b.textContent));
+
+legend(); loadStudyArea(); loadLayers(); loadStats(); loadHealth(); setInterval(loadHealth, 30000);
+</script>
+</body>
+</html>

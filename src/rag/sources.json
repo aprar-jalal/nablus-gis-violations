@@ -1,0 +1,58 @@
+[
+  {
+    "id": "reg6_2011",
+    "title_ar": "نظام الأبنية والتنظيم للهيئات المحلية رقم (6) لسنة 2011",
+    "title_en": "Building and Planning Regulation for Local Authorities No. 6 of 2011",
+    "type": "maqam_html",
+    "url": "https://maqam.najah.edu/legislation/541/",
+    "status": "ساري النفاذ في الضفة الغربية"
+  },
+  {
+    "id": "reg6_2011_tables",
+    "title_ar": "نظام الأبنية والتنظيم رقم (6) لسنة 2011 - الجداول الملحقة (الارتدادات، النسب، الطوابق، الرسوم)",
+    "title_en": "Regulation No. 6 of 2011 - annexed tables (setbacks, building ratios, floors, fees)",
+    "type": "pdf_tables",
+    "url": "https://maqam.najah.edu/media/uploads/2021/08/legislations/F__Documents_bdde44ce-127d-4f82-bf58-76ff22d24e44.pdf",
+    "status": "ساري النفاذ في الضفة الغربية"
+  },
+  {
+    "id": "reg6_amend_2020",
+    "title_ar": "قرار مجلس الوزراء رقم (15) لسنة 2020 بتعديل نظام الأبنية والتنظيم رقم (6) لسنة 2011",
+    "title_en": "Cabinet Decision No. 15 of 2020 amending Regulation No. 6 of 2011",
+    "type": "pdf_gazette",
+    "url": "https://ramallah.ps/userfiles/server/انظمة/4.pdf",
+    "status": "تعديل - يُقدَّم على النص الأصلي عند التعارض"
+  },
+  {
+    "id": "law79_1966",
+    "title_ar": "قانون تنظيم المدن والقرى والأبنية المؤقت رقم (79) لسنة 1966",
+    "title_en": "Cities, Villages and Buildings Planning Law No. 79 of 1966",
+    "type": "maqam_html",
+    "url": "https://maqam.najah.edu/legislation/157/",
+    "status": "ساري في الضفة الغربية مع تعديلاته"
+  },
+  {
+    "id": "reg1_2016",
+    "title_ar": "نظام الأبنية والتنظيم للأراضي خارج حدود المخططات الهيكلية رقم (1) لسنة 2016",
+    "title_en": "Building Regulation for Land Outside Master Plan Boundaries No. 1 of 2016",
+    "type": "pdf_gazette",
+    "url": "https://maqam.najah.edu/media/uploads/2021/08/legislations/F__Documents_58dbdb9c-ac58-4beb-8b41-7cceb1c03178.pdf",
+    "status": "ساري"
+  },
+  {
+    "id": "reg1_amend_2018",
+    "title_ar": "قرار مجلس الوزراء رقم (3) لسنة 2018 بتعديل نظام الأراضي خارج حدود المخططات الهيكلية",
+    "title_en": "Cabinet Decision No. 3 of 2018 amending Regulation No. 1 of 2016",
+    "type": "pdf_gazette",
+    "url": "https://maqam.najah.edu/media/uploads/2021/07/legislations/F__Documents_f99b4fa1-7bf4-43e6-8460-74f0d1cbe5b6.pdf",
+    "status": "تعديل"
+  },
+  {
+    "id": "law1_1997",
+    "title_ar": "قانون الهيئات المحلية الفلسطينية رقم (1) لسنة 1997",
+    "title_en": "Palestinian Local Authorities Law No. 1 of 1997",
+    "type": "maqam_html",
+    "url": "https://maqam.najah.edu/legislation/193/",
+    "status": "ساري في الضفة الغربية وغزة"
+  }
+]

@@ -1,0 +1,23 @@
+name: uvd
+channels:
+  - conda-forge
+dependencies:
+  - python=3.11
+  - gdal
+  - rasterio
+  - geopandas
+  - shapely
+  - pyproj
+  - fiona
+  - sqlalchemy
+  - geoalchemy2
+  - psycopg2
+  - numpy
+  - pandas
+  - matplotlib
+  - jupyterlab
+  - tqdm
+  - pip
+  - pip:
+      - torch
+      - "segment-geospatial[text]"
