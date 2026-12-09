@@ -67,30 +67,16 @@ def share(geom, union):
     return geom.intersection(union).area / geom.area
 
 
-def main():
-    p = argparse.ArgumentParser()
-    p.add_argument("--changes", required=True, type=Path)
-    p.add_argument("--plan", required=True, type=Path)
-    p.add_argument("--roads", type=Path, help="optional OSM roads buffer")
-    p.add_argument("--out", required=True, type=Path)
-    p.add_argument("--crs", default="EPSG:28191")
-    p.add_argument("--red-share", type=float, default=0.2,
-                   help="share of footprint on a restricted zone that makes it Red")
-    p.add_argument("--setback", type=float, default=3.0,
-                   help="meters; closer than this to an approved road -> Yellow "
-                        "(placeholder: check the real setback in the regulations)")
-    a = p.parse_args()
-
-    b = gpd.read_file(a.changes).to_crs(a.crs)
-    plan = gpd.read_file(a.plan).to_crs(a.crs)
-    plan["geometry"] = plan.geometry.make_valid()
-
+def assess(b, plan, osm_roads=None, red_share=0.2, setback=3.0):
+    """Risk of every building in b (columns change_type, similarity, old_natural, area_m2,
+    uncertain_group, uncertain_reason_en/ar) against the master plan polygons `plan`.
+    Both in the same metric CRS. Returns one dict per building (same order as b).
+    Used by main() below and by the dashboard search (src/pipeline/analyze.py)."""
     plan_union = plan.union_all()
     restricted = {ar: plan[plan.LandUse_Arabic == ar].union_all()
                   for ar in RESTRICTED if (plan.LandUse_Arabic == ar).any()}
     road_zone = restricted.get("شارع مصدق")
     permitted_union = plan[~plan.LandUse_Arabic.isin(list(RESTRICTED))].union_all()
-    osm_roads = gpd.read_file(a.roads).to_crs(a.crs).union_all() if a.roads else None
 
     out = []
     for _, r in b.iterrows():
@@ -137,17 +123,17 @@ def main():
             certainty = 0.0
         # severity: how serious the location is (0..1)
         sev_zone = worst_share * SEVERITY.get(worst, 0.0) if worst else 0.0
-        if worst_share >= a.red_share and worst:
+        if worst_share >= red_share and worst:
             sev_zone = max(sev_zone, SEVERITY[worst] * min(1.0, 0.6 + worst_share))
         d0 = rec["dist_approved_road_m"]
-        sev_setback = 0.5 * (a.setback - d0) / a.setback if (d0 is not None and 0 < d0 < a.setback) else 0.0
+        sev_setback = 0.5 * (setback - d0) / setback if (d0 is not None and 0 < d0 < setback) else 0.0
         sev_outside = 0.6 * rec["outside_plan_share"]
         severity = max(sev_zone, sev_setback, sev_outside)
         # size: tiny objects (vehicles, sheds) count less
         size = min(max(0.5 + float(r.area_m2) / 300.0, 0.5), 1.0)
         # plan clarity: lower if the same spot is ALSO a permitted zone (overlapping plans)
         permitted_share = share(g, permitted_union)
-        clarity = 0.8 if (worst_share >= a.red_share and permitted_share >= 0.5) else 1.0
+        clarity = 0.8 if (worst_share >= red_share and permitted_share >= 0.5) else 1.0
         score = round(100 * certainty * severity * size * clarity)
         rec.update(certainty=round(certainty, 2), severity=round(severity, 2),
                    size_factor=round(size, 2), plan_clarity=clarity, risk_score=score)
@@ -160,7 +146,7 @@ def main():
             if rec["outside_plan_share"] >= 0.5:
                 en.append(f"{rec['outside_plan_share']:.0%} outside the approved master plan")
                 ar.append(f"{rec['outside_plan_share']:.0%} خارج المخطط الهيكلي المصدق")
-            if worst_share >= a.red_share:
+            if worst_share >= red_share:
                 en.append(f"{worst_share:.0%} on {RESTRICTED[worst]}")
                 ar.append(f"{worst_share:.0%} على {worst}")
             red = bool(en)
@@ -170,7 +156,7 @@ def main():
                 ar.append(f"يتداخل مع {worst} ({worst_share:.0%})")
                 yellow.append(1)
             d = rec["dist_approved_road_m"]
-            if not red and d is not None and 0 < d < a.setback:
+            if not red and d is not None and 0 < d < setback:
                 en.append(f"{d} m from an approved road (setback check)")
                 ar.append(f"على بعد {d} م من شارع مصدق (فحص الارتداد)")
                 yellow.append(1)
@@ -202,6 +188,29 @@ def main():
         rec["reason_en"] = "; ".join(en)
         rec["reason_ar"] = "؛ ".join(ar)
         out.append(rec)
+    return out
+
+
+def main():
+    p = argparse.ArgumentParser()
+    p.add_argument("--changes", required=True, type=Path)
+    p.add_argument("--plan", required=True, type=Path)
+    p.add_argument("--roads", type=Path, help="optional OSM roads buffer")
+    p.add_argument("--out", required=True, type=Path)
+    p.add_argument("--crs", default="EPSG:28191")
+    p.add_argument("--red-share", type=float, default=0.2,
+                   help="share of footprint on a restricted zone that makes it Red")
+    p.add_argument("--setback", type=float, default=3.0,
+                   help="meters; closer than this to an approved road -> Yellow "
+                        "(placeholder: check the real setback in the regulations)")
+    a = p.parse_args()
+
+    b = gpd.read_file(a.changes).to_crs(a.crs)
+    plan = gpd.read_file(a.plan).to_crs(a.crs)
+    plan["geometry"] = plan.geometry.make_valid()
+
+    osm_roads = gpd.read_file(a.roads).to_crs(a.crs).union_all() if a.roads else None
+    out = assess(b, plan, osm_roads, red_share=a.red_share, setback=a.setback)
 
     res = pd.concat([b.reset_index(drop=True), pd.DataFrame(out)], axis=1)
     res = gpd.GeoDataFrame(res, geometry="geometry", crs=a.crs)

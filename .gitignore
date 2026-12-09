@@ -20,3 +20,6 @@ data/raw/vectors/master_plan.gpkg
 data/processed/*/tiles/
 data/processed/*/reprojected.tif
 data/rag/raw/
+
+# images and results downloaded when a user searches a place in the dashboard
+data/cache/

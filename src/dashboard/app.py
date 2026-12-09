@@ -15,6 +15,7 @@ Settings are read from the .env file in the project root.
 import asyncio
 import json
 import os
+import re
 import sys
 import time
 from contextlib import AsyncExitStack, asynccontextmanager
@@ -23,7 +24,7 @@ from pathlib import Path
 import psycopg
 import requests
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
@@ -35,6 +36,10 @@ except ImportError:
     pass
 
 from mcp import ClientSession, StdioServerParameters  # noqa: E402
+sys.path.insert(0, str(ROOT / "src"))
+from pipeline import detect as detector  # noqa: E402
+from pipeline.analyze import analyze_area  # noqa: E402
+from pipeline.imagery import AOI_DIR, geocode  # noqa: E402
 from mcp.client.stdio import stdio_client  # noqa: E402
 
 OLLAMA_URL = os.getenv("OLLAMA_URL", "http://localhost:11434").rstrip("/")
@@ -58,7 +63,24 @@ SYSTEM_PROMPT = """أنت "مساعد التخطيط العمراني لمدين
 6. طبقة osm_buildings غير مكتملة: لا تستخدمها لعد المباني.
 7. نتائج كشف المخالفات من صور الأقمار الصناعية مؤشرات أولية وتحتاج تحققاً ميدانياً.
 8. إذا لم تجد الأدوات الإجابة فقل ذلك بوضوح.
-اجعل الإجابة منظمة ومختصرة (نقاط أو جدول صغير عند الحاجة)."""
+9. الأماكن التي حللها المستخدم بالبحث (أي بلدة أو قرية في فلسطين) محفوظة في قاعدة البيانات: للأسئلة عن المباني الجديدة
+   أو الخطرة في مكان ما، أو عن مبنى برقم (مثل #44)، أو عن كيفية الوصول للنتيجة، استخدم list_analyses و analysis_buildings
+   و analysis_process، ثم search_regulations لذكر المادة القانونية المتعلقة بالسبب.
+10. إذا بدأت رسالة المستخدم بـ [المنطقة المختارة: … — area_id: …] فالسؤال عن هذه المنطقة: استخدم أدوات area_* مع نفس area_id
+   (area_summary للمساحات والنسب، area_landuse_at_point لاستعمال الأرض عند نقطة أو في المركز، area_landuse_zones للمناطق السكنية
+   والتجارية والخضراء، area_nearby_facilities للمدارس والمرافق الصحية والحدائق، area_road_lengths للطرق،
+   area_zones_far_from_facilities للمناطق البعيدة عن المدارس). لا تستخدم أدوات طبقات نابلس القديمة لهذه المنطقة.
+   هذه الأدوات تعمل حتى قبل انتهاء تحليل المخالفات. إذا سُئلت عن المخالفات ولم يكتمل التحليل بعد فقل إنها ستظهر عند انتهائه.
+اجعل الإجابة منظمة ومختصرة (نقاط أو جدول صغير عند الحاجة).
+11. اكتب الإجابة كلها بالعربية فقط (أو بالإنجليزية إذا كان السؤال بالإنجليزية). ممنوع منعاً باتاً استخدام الصينية أو أي لغة أخرى،
+   ولا تنسخ نتائج الأدوات الخام (JSON أو ResultSet) في الإجابة."""
+
+# qwen2.5 sometimes drifts into Chinese – such an answer is rewritten in Arabic before it reaches the user
+_CJK = re.compile(r"[\u3000-\u303f\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7af\uff00-\uffef]")
+
+
+def _wrong_language(text: str) -> bool:
+    return len(_CJK.findall(text or "")) >= 3
 
 state = {}
 
@@ -176,9 +198,10 @@ async def chat(body: ChatIn):
     t0 = time.time()
     messages = [{"role": "system", "content": SYSTEM_PROMPT}]
     for h in body.history[-6:]:
-        if h.get("role") in ("user", "assistant") and h.get("content"):
+        if h.get("role") in ("user", "assistant") and h.get("content") and not _wrong_language(str(h["content"])):
             messages.append({"role": h["role"], "content": str(h["content"])[:4000]})
-    messages.append({"role": "user", "content": body.message})
+    english = not re.search(r"[\u0600-\u06ff]", body.message) and re.search(r"[A-Za-z]{3}", body.message)
+    messages.append({"role": "user", "content": body.message + ("\n\n(Answer in English.)" if english else "\n\n(أجب بالعربية فقط.)")})
 
     steps, mapitems, sources, citations = [], [], [], []
     answer = None
@@ -212,6 +235,17 @@ async def chat(body: ChatIn):
         if answer is None:      # too many steps: ask for a final answer without tools
             messages.append({"role": "user", "content": "اكتب الإجابة النهائية الآن اعتماداً على نتائج الأدوات أعلاه."})
             answer = (await asyncio.to_thread(_ollama_chat, messages, None)).get("content", "")
+        # language guard: rewrite an answer that drifted into Chinese (up to 2 tries), then drop any leftover characters
+        for _ in range(2):
+            if not _wrong_language(answer):
+                break
+            fix = messages + [{"role": "assistant", "content": answer},
+                              {"role": "user", "content": ("Rewrite the whole answer in English only." if english else
+                                                           "أعد كتابة الإجابة كاملة باللغة العربية فقط، بدون أي كلمة صينية، "
+                                                           "واعتمد فقط على نتائج الأدوات أعلاه.")}]
+            answer = (await asyncio.to_thread(_ollama_chat, fix, None)).get("content", "")
+        if _wrong_language(answer):
+            answer = _CJK.sub("", answer)
     except requests.ConnectionError:
         raise HTTPException(503, f"Ollama is not running at {OLLAMA_URL}. Start the Ollama app and try again.")
     except RuntimeError as e:
@@ -308,9 +342,115 @@ def health():
             h["database"] = f"ok ({cur.fetchone()[0]} layers)"
     except Exception as e:
         h["database"] = f"error: {e}"
+    h["detector"] = detector.status()[1]
     chunks = ROOT / "data" / "rag" / "chunks.json"
     h["rag"] = f"ok ({len(json.loads(chunks.read_text(encoding='utf-8')))} chunks)" if chunks.exists() else "not built - run src/rag/ingest.py"
     return h
+
+
+# ----------------------------------------------------------------------------- search a place -> imagery via API
+@app.get("/api/geocode")
+def api_geocode(q: str):
+    """Place name -> candidate places (OpenStreetMap Nominatim)."""
+    try:
+        return {"results": geocode(q)}
+    except Exception as e:
+        raise HTTPException(502, str(e))
+
+
+@app.get("/api/imagery/stream")
+def imagery_stream(q: str | None = None, lat: float | None = None, lon: float | None = None,
+                   size: float = 800, years_back: int = 4, old_year: int | None = None, detect_old: bool = True,
+                   quality: str = "accurate", label: str | None = None):
+    """Search a place (or give lat/lon): download two dates of imagery (Esri Wayback), detect the
+    buildings and find the new ones. Streams every step to the browser as Server-Sent Events,
+    so the user sees the process live."""
+    if not q and (lat is None or lon is None):
+        raise HTTPException(400, "Give q (place name) or lat and lon")
+
+    def events():
+        try:
+            for ev in analyze_area(q, lat, lon, size, years_back, old_year, detect_old, quality, label):
+                yield f"data: {json.dumps(ev, ensure_ascii=False)}\n\n"
+        except Exception as e:
+            err = {"step": "error", "status": "error", "message": f"{type(e).__name__}: {e}"}
+            yield f"data: {json.dumps(err, ensure_ascii=False)}\n\n"
+
+    return StreamingResponse(events(), media_type="text/event-stream",
+                             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+
+def _aid(aid):
+    import re
+    if not re.fullmatch(r"[0-9a-f]{12}", aid) or not any((AOI_DIR / aid / f).exists() for f in ("meta.json", "info.json")):
+        raise HTTPException(404, "Unknown area")
+    return aid
+
+
+@app.get("/api/aoi/{aid}/context")
+def aoi_context(aid: str):
+    """Fast: area size, image dates and the master plan (GeoMOLG) clipped to the searched area."""
+    from pipeline.context import get_context
+    return JSONResponse(get_context(_aid(aid)))
+
+
+@app.get("/api/areas")
+def saved_areas():
+    """Every analysed area (newest first), so the user can go back to it with one click."""
+    import re
+    out = []
+    for f in AOI_DIR.glob("*/meta.json"):
+        try:
+            m = json.loads(f.read_text(encoding="utf-8"))
+        except ValueError:
+            continue
+        a = m.get("analysis")
+        if not a:
+            continue
+        r = re.search(r"(\d+) Red, (\d+) Yellow", a.get("risk") or "")
+        name = (m.get("name") or "").replace("\u2068", "").replace("\u2069", "")
+        out.append({"id": m["id"], "name": "، ".join(name.split(",")[:2]).strip(), "lat": m["lat"], "lon": m["lon"],
+                    "size_m": m.get("size_m"), "quality": a.get("quality") or "accurate", "created": m.get("created"),
+                    "new": a.get("new"), "red": int(r.group(1)) if r else None, "yellow": int(r.group(2)) if r else None,
+                    "new_date": m["new"]["date"]})
+    out.sort(key=lambda x: x.get("created") or "", reverse=True)
+    return {"areas": out}
+
+
+@app.get("/api/aoi/{aid}/report")
+def aoi_report(aid: str):
+    """Arabic report of an analysed area (process + results) as a web page."""
+    from fastapi.responses import HTMLResponse
+    from pipeline.report import build_report
+    if not (AOI_DIR / _aid(aid) / "meta.json").exists():
+        raise HTTPException(404, "The analysis of this area is not finished yet")
+    return HTMLResponse(build_report(aid))
+
+
+@app.get("/api/aoi/{aid}/report.pdf")
+def aoi_report_pdf(aid: str):
+    """The same report as a PDF file (real Arabic text, A4) – downloaded by the browser."""
+    from urllib.parse import quote
+    from fastapi.responses import Response
+    if not (AOI_DIR / _aid(aid) / "meta.json").exists():
+        raise HTTPException(404, "The analysis of this area is not finished yet")
+    try:
+        from pipeline.report import build_pdf
+        pdf = build_pdf(aid)
+    except ImportError as e:
+        raise HTTPException(500, f"PDF libraries missing ({e.name}). Run: .venv\\Scripts\\pip install reportlab arabic-reshaper python-bidi")
+    meta = json.loads((AOI_DIR / aid / "meta.json").read_text(encoding="utf-8"))
+    place = "_".join((meta.get("name") or "").replace("\u2068", "").replace("\u2069", "").replace(",", " ").split()[:3])
+    fname = f"تقرير_{place}_{aid}.pdf"
+    return Response(pdf, media_type="application/pdf",
+                    headers={"Content-Disposition": f"attachment; filename=report_{aid}.pdf; filename*=UTF-8''{quote(fname)}"})
+
+
+@app.get("/api/aoi/{aid}/osm")
+def aoi_osm(aid: str):
+    """Slower: OpenStreetMap roads, schools, health facilities and parks of the searched area."""
+    from pipeline.context import get_osm
+    return JSONResponse(get_osm(_aid(aid)))
 
 
 @app.get("/")
@@ -319,6 +459,8 @@ def index():
 
 
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
+AOI_DIR.mkdir(parents=True, exist_ok=True)
+app.mount("/aoi", StaticFiles(directory=AOI_DIR), name="aoi")   # downloaded images of searched places
 
 
 if __name__ == "__main__":

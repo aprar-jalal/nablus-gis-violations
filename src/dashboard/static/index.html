@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>مساعد التخطيط العمراني - نابلس</title>
+<title>مساعد التخطيط العمراني - فلسطين</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/static/vendor/leaflet.css">
@@ -11,38 +11,64 @@
 <script src="/static/vendor/marked.min.js"></script>
 <style>
   :root{
-    --bg:#f4f1ea; --panel:#fffdf8; --ink:#1f2a2e; --muted:#6b7570; --line:#e3ddd0;
-    --accent:#0f5c4d; --accent-2:#c8742a; --red:#c0392b; --yellow:#e0a526; --green:#2e8b57;
-    --shadow:0 1px 2px rgba(30,40,35,.06),0 4px 14px rgba(30,40,35,.06);
+    --bg:#f4f1ea; --panel:#fffdf8; --ink:#1f2a2e; --muted:#6b7570; --line:#e7e1d4; --soft:#f7f3ea;
+    --accent:#0f5c4d; --accent-d:#0b4a3e; --accent-l:#e3efe9; --accent-2:#c8742a;
+    --red:#c0392b; --yellow:#e0a526; --green:#2e8b57;
+    --r:16px; --shadow:0 1px 2px rgba(30,40,35,.05),0 6px 20px rgba(30,40,35,.06);
   }
   *{box-sizing:border-box}
   html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);
     font-family:"IBM Plex Sans Arabic",system-ui,sans-serif;font-size:15px}
+  ::-webkit-scrollbar{width:8px;height:8px}::-webkit-scrollbar-thumb{background:#d8d1c2;border-radius:8px}
   .app{display:grid;grid-template-rows:auto auto 1fr;height:100vh}
-  header{display:flex;align-items:center;gap:14px;padding:12px 20px;background:var(--accent);color:#fff}
-  header .logo{width:34px;height:34px;border-radius:8px;background:#fff2;display:grid;place-items:center;font-weight:700}
-  header h1{font-size:18px;margin:0;font-weight:600}
-  header .sub{font-size:12.5px;opacity:.8}
-  .status{margin-inline-start:auto;display:flex;gap:8px;flex-wrap:wrap}
-  .pill{font-size:12px;padding:4px 10px;border-radius:999px;background:#ffffff1f;display:flex;align-items:center;gap:6px}
+
+  /* ---------- header ---------- */
+  header{display:flex;align-items:center;gap:16px;padding:10px 22px;background:linear-gradient(90deg,var(--accent-d),var(--accent));color:#fff}
+  header .logo{width:38px;height:38px;border-radius:11px;background:#ffffff22;display:grid;place-items:center;font-weight:700;font-size:18px}
+  header>div:nth-child(2){min-width:0;flex:0 1 auto}
+  .ttl-row{display:flex;align-items:center;gap:10px;flex-wrap:nowrap;min-width:0}
+  header h1{flex:none}
+  header h1{font-size:17px;margin:0;font-weight:600;letter-spacing:.1px}
+  .place{background:#fff;color:var(--accent);border-radius:999px;padding:3px 12px;font-size:13.5px;font-weight:600;
+    display:inline-block;max-width:420px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+  .place.empty{background:#ffffff1f;color:#fff;font-weight:500}
+  header .sub{font-size:12.5px;opacity:.85;margin-top:2px}
+  .status{margin-inline-start:auto;display:flex;gap:6px;flex-wrap:wrap;background:#00000018;padding:5px;border-radius:12px}
+  .pill{font-size:11.5px;padding:4px 10px;border-radius:8px;background:#ffffff14;display:flex;align-items:center;gap:6px}
   .dot{width:8px;height:8px;border-radius:50%;background:#bbb}
-  .dot.ok{background:#6ee7a8}.dot.bad{background:#ff8a7a}.dot.wait{background:#ffd27a}
-  .kpis{display:grid;grid-template-columns:repeat(7,1fr);gap:10px;padding:12px 20px 0}
-  .kpi{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 14px;box-shadow:var(--shadow)}
-  .kpi .v{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
-  .kpi .l{font-size:12px;color:var(--muted)}
-  .kpi.red .v{color:var(--red)}.kpi.yellow .v{color:#b07d0e}
-  main{display:grid;grid-template-columns:minmax(380px,40%) 1fr;gap:12px;padding:12px 20px 16px;min-height:0}
-  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);min-height:0}
-  /* chat */
+  .dot.ok{background:#6ee7a8;box-shadow:0 0 0 3px #6ee7a833}.dot.bad{background:#ff8a7a}.dot.wait{background:#ffd27a}
+
+  /* ---------- KPI cards ---------- */
+  .kpis{display:grid;grid-template-columns:1fr 1.4fr 1.4fr 1fr;gap:12px;padding:14px 22px 0}
+  .kgroup{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);
+    padding:8px 10px 10px;display:flex;flex-direction:column;gap:4px}
+  .kgroup>.gt{font-size:11.5px;color:var(--muted);font-weight:600;padding:0 6px;letter-spacing:.2px}
+  .kgroup .row{display:flex;gap:8px}
+  .kpi{flex:1;display:flex;align-items:center;gap:10px;padding:6px 8px;border-radius:12px;min-width:0}
+  .kpi .ic{width:36px;height:36px;flex:none;border-radius:10px;display:grid;place-items:center;background:var(--accent-l);color:var(--accent)}
+  .kpi .ic svg{width:19px;height:19px}
+  .kpi .v{font-size:21px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.15}
+  .kpi .l{font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .kpi.red{background:#fbeceb}.kpi.red .ic{background:#f6d5d2;color:var(--red)}.kpi.red .v{color:var(--red)}
+  .kpi.yellow{background:#fdf5e3}.kpi.yellow .ic{background:#f8e6bd;color:#a8740c}.kpi.yellow .v{color:#a8740c}
+
+  /* ---------- layout ---------- */
+  main{display:grid;grid-template-columns:minmax(390px,36%) 1fr;gap:14px;padding:14px 22px 18px;min-height:0}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);min-height:0}
+
+  /* ---------- chat ---------- */
   .chat{display:flex;flex-direction:column;overflow:hidden}
   .chat-h{padding:12px 16px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}
-  .chat-h b{font-weight:600}.chat-h button{border:0;background:none;color:var(--muted);cursor:pointer;font:inherit;font-size:12.5px}
-  .msgs{flex:1;overflow:auto;padding:14px 16px;display:flex;flex-direction:column;gap:12px}
+  .chat-h b{font-weight:600;display:flex;align-items:center;gap:8px}
+  .chat-h b::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--accent)}
+  .chat-h button{border:1px solid var(--line);background:#fff;color:var(--muted);cursor:pointer;font:inherit;font-size:12px;
+    padding:4px 10px;border-radius:8px}
+  .chat-h button:hover{color:var(--accent);border-color:var(--accent)}
+  .msgs{flex:1;overflow:auto;padding:16px;display:flex;flex-direction:column;gap:14px;background:linear-gradient(#fffdf8,#fbf8f1)}
   .msg{max-width:94%;line-height:1.75}
-  .msg.user{align-self:flex-start;background:var(--accent);color:#fff;padding:9px 14px;border-radius:14px 14px 14px 4px}
+  .msg.user{align-self:flex-start;background:var(--accent);color:#fff;padding:8px 14px;border-radius:16px 16px 16px 4px;font-size:14px}
   .msg.bot{align-self:stretch}
-  .msg.bot .body{background:#fff;border:1px solid var(--line);border-radius:14px 14px 4px 14px;padding:12px 16px}
+  .msg.bot .body{background:#fff;border:1px solid var(--line);border-radius:16px 16px 4px 16px;padding:12px 16px;box-shadow:0 1px 2px #0000000a}
   .msg.bot .body table{border-collapse:collapse;margin:6px 0;font-size:13.5px}
   .msg.bot .body td,.msg.bot .body th{border:1px solid var(--line);padding:4px 8px}
   .msg.bot .body h3,.msg.bot .body h4{margin:.6em 0 .3em;font-size:15px}
@@ -50,7 +76,7 @@
   .meta{font-size:12px;color:var(--muted);margin-top:6px;display:flex;gap:10px;flex-wrap:wrap}
   details{margin-top:6px;font-size:13px}
   details summary{cursor:pointer;color:var(--accent);font-weight:500}
-  .step{border-inline-start:3px solid var(--accent-2);padding:4px 10px;margin:6px 0;background:#faf6ee;border-radius:6px}
+  .step{border-inline-start:3px solid var(--accent-2);padding:4px 10px;margin:6px 0;background:var(--soft);border-radius:6px}
   .step code{font-size:12px;direction:ltr;display:block;text-align:left;white-space:pre-wrap;color:#444}
   .cite{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:6px 0;background:#fbfaf6}
   .cite a{color:var(--accent);font-weight:600;text-decoration:none}
@@ -60,36 +86,162 @@
   .typing i{width:7px;height:7px;border-radius:50%;background:var(--accent);animation:b 1s infinite}
   .typing i:nth-child(2){animation-delay:.15s}.typing i:nth-child(3){animation-delay:.3s}
   @keyframes b{0%,100%{opacity:.25}50%{opacity:1}}
-  .chips{display:flex;flex-wrap:wrap;gap:6px;padding:0 16px 10px}
-  .chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 11px;font:inherit;font-size:12.5px;cursor:pointer;color:var(--ink)}
-  .chip:hover{border-color:var(--accent);color:var(--accent)}
-  form{display:flex;gap:8px;padding:12px 16px;border-top:1px solid var(--line)}
-  textarea{flex:1;resize:none;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font:inherit;height:46px;background:#fff}
-  textarea:focus{outline:2px solid #0f5c4d44;border-color:var(--accent)}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;padding:10px 16px 4px}
+  .chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 12px;font:inherit;font-size:12.5px;cursor:pointer;color:var(--ink);transition:.15s}
+  .chip:hover{border-color:var(--accent);color:var(--accent);background:var(--accent-l)}
+
+  /* input area */
+  .composer{border-top:1px solid var(--line);padding:10px 14px 12px;background:var(--panel)}
+  .modebar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+  .seg{display:inline-flex;background:#efe9dd;border-radius:11px;padding:3px}
+  .seg button{border:0;background:none;font:inherit;font-size:13px;padding:5px 13px;border-radius:9px;cursor:pointer;color:var(--muted);transition:.15s}
+  .seg button.on{background:#fff;color:var(--accent);font-weight:600;box-shadow:0 1px 3px #0000001a}
+  .opts{display:flex;gap:6px;align-items:center}
+  .opts label{font-size:11.5px;color:var(--muted)}
+  .opts select{border:1px solid var(--line);border-radius:8px;font:inherit;font-size:12.5px;background:#fff;padding:3px 4px;cursor:pointer}
+  .opts.hide{visibility:hidden}
+  form{display:flex;gap:8px;align-items:stretch;background:#fff;border:1px solid var(--line);border-radius:14px;padding:5px;transition:.15s}
+  form:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px #0f5c4d1f}
+  textarea{flex:1;resize:none;border:0;outline:0;padding:8px 10px;font:inherit;height:42px;background:transparent}
   form button{background:var(--accent);color:#fff;border:0;border-radius:10px;padding:0 18px;font:inherit;font-weight:600;cursor:pointer}
+  form button:hover{background:var(--accent-d)}
   form button:disabled{opacity:.5;cursor:default}
-  /* map */
+
+  /* analysis card in the chat */
+  .msg.bot.anl{align-self:stretch}
+  .anl .body{padding:12px 14px 10px}
+  .anl .head{display:flex;align-items:center;gap:10px}
+  .anl .st{width:28px;height:28px;border-radius:50%;flex:none;display:grid;place-items:center;background:var(--accent-l);color:var(--accent);font-size:14px}
+  .anl .st.run::after{content:"";width:14px;height:14px;border:2px solid var(--accent);border-top-color:transparent;border-radius:50%;animation:spin .8s linear infinite}
+  .anl .st.ok{background:var(--green);color:#fff}.anl .st.err{background:var(--red);color:#fff}
+  .anl .ttl{font-weight:600;flex:1;min-width:0}
+  .anl .pct{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+  .pbar{height:5px;background:#efe9dd;border-radius:9px;margin:8px 0 2px;overflow:hidden}
+  .pbar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--accent),#2f8f76);border-radius:9px;transition:width .4s}
+  .stepbox{margin-top:6px}
+  .stepbox summary{font-size:12.5px;list-style:none;display:inline-flex;gap:6px;align-items:center;color:var(--muted)}
+  .stepbox summary::-webkit-details-marker{display:none}
+  .stepbox summary::before{content:"▸";transition:.2s}.stepbox[open] summary::before{transform:rotate(90deg)}
+  .steps{list-style:none;margin:8px 0 0;padding:0;font-size:12.5px;position:relative}
+  .steps::before{content:"";position:absolute;top:6px;bottom:6px;inset-inline-start:10px;width:2px;background:var(--line)}
+  .steps li{position:relative;padding:3px 30px 7px 4px;overflow:hidden}
+  .steps li::before{content:"";position:absolute;inset-inline-start:3px;top:5px;width:16px;height:16px;border-radius:50%;
+    background:#fff;border:2px solid #cfc8b8;box-sizing:border-box;display:grid;place-items:center;font-size:10px;color:#fff;font-weight:700}
+  .steps li.ok::before{content:"✓";background:var(--green);border-color:var(--green)}
+  .steps li.error::before{content:"!";background:var(--red);border-color:var(--red)}
+  .steps li.running::before{border-color:var(--accent);border-top-color:transparent;animation:spin .8s linear infinite}
+  .steps li b{display:block;font-weight:600;font-size:12.8px}
+  .steps li span{color:#5a6460;direction:ltr;unicode-bidi:plaintext;display:block;font-size:12px}
+  .steps li.error span{color:var(--red)}
+  .steps li i{position:absolute;bottom:2px;inset-inline-start:30px;height:3px;background:var(--accent-2);border-radius:3px;transition:width .3s}
+  .anl .sum{margin-top:10px;display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:12.5px}
+  .anl .sum.big{background:var(--soft);border-radius:10px;padding:8px 10px}
+  .busynote{position:absolute;top:14px;left:50%;transform:translateX(-50%);z-index:600;background:var(--accent);color:#fff;
+    padding:7px 16px;border-radius:999px;font-size:13px;box-shadow:var(--shadow);display:none;white-space:nowrap}
+  body.busy .busynote{display:block}
+  .busynote.flash{animation:flash .9s 2}
+  @keyframes flash{50%{background:var(--accent-2);transform:translateX(-50%) scale(1.06)}}
+  body.busy #map{cursor:progress}
+  body.busy #send-an, body.busy .opts select, body.busy #chips-an .chip{opacity:.45;cursor:not-allowed}
+  /* sidebar: progress strip + two tabs */
+  .progstrip{display:none;position:relative;align-items:center;gap:8px;padding:8px 14px;background:var(--accent-l);
+    border-bottom:1px solid var(--line);font-size:12.5px;cursor:pointer;color:var(--accent);overflow:hidden}
+  .progstrip.show{display:flex}
+  .progstrip .ps-t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}
+  .progstrip .ps-p{font-variant-numeric:tabular-nums}
+  .progstrip i{position:absolute;bottom:0;right:0;height:3px;width:0;background:var(--accent);transition:width .4s}
+  .progstrip .ps-ic{width:14px;height:14px;border:2px solid var(--accent);border-top-color:transparent;border-radius:50%;animation:spin .8s linear infinite}
+  .progstrip.done{background:#e6f4ec;color:var(--green)}.progstrip.done .ps-ic{animation:none;border:0;width:auto;height:auto}
+  .progstrip.done .ps-ic::before{content:"✓";font-weight:700}
+  .progstrip.err{background:#fbeceb;color:var(--red)}.progstrip.err .ps-ic{animation:none;border:0;width:auto;height:auto}
+  .progstrip.err .ps-ic::before{content:"!";font-weight:700}
+  .tabs{display:flex;gap:4px;padding:8px 10px 0;border-bottom:1px solid var(--line);background:var(--panel)}
+  .tabs button{flex:1;border:0;background:none;font:inherit;font-size:14px;padding:9px 10px;cursor:pointer;color:var(--muted);
+    border-bottom:3px solid transparent;border-radius:10px 10px 0 0;display:flex;align-items:center;justify-content:center;gap:6px}
+  .tabs button.on{color:var(--accent);font-weight:600;border-bottom-color:var(--accent);background:var(--accent-l)}
+  .tabs .tb:empty{display:none}
+  .tabs .tb{font-size:11px;background:var(--accent-2);color:#fff;border-radius:999px;padding:1px 7px;font-weight:600}
+  .tabs .tb.ok{background:var(--green)}
+  .pane{display:none;flex:1;flex-direction:column;min-height:0}.pane.on{display:flex}
+  .areabar{display:flex;align-items:center;gap:6px;padding:8px 14px;font-size:12.5px;background:var(--soft);border-bottom:1px solid var(--line)}
+  .areabar #areabar-t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600;color:var(--accent)}
+  .areabar button{border:1px solid var(--line);background:#fff;color:var(--muted);cursor:pointer;font:inherit;font-size:11.5px;padding:3px 9px;border-radius:8px}
+  .chips .chip.v{border-color:#f0c7c2;background:#fdf1ef}
+  #chips-saved{max-height:170px;overflow-y:auto;padding:0 16px 10px}
+  .chip.saved{display:inline-flex;gap:6px;align-items:center;background:#fff}
+  .chip.saved.cur{border-color:var(--accent);background:var(--accent-l);font-weight:600}
+  .chip.saved.pin{border-color:var(--accent-2)}
+  .chip.saved small{color:var(--muted);font-size:10.5px}
+  .chip .rd{color:var(--red);font-weight:700}.chip .yl{color:#a8740c;font-weight:700}
+  .chips .chip.off{opacity:.5;border-style:dashed}
+  .qbox{flex:none;border-top:1px solid var(--line);background:var(--panel)}
+  .qbox summary{list-style:none;cursor:pointer;padding:9px 16px;font-size:13px;font-weight:600;color:var(--accent);
+    display:flex;justify-content:space-between;align-items:center}
+  .qbox summary::-webkit-details-marker{display:none}
+  .qbox summary::after{content:"▾";transition:.2s}.qbox:not([open]) summary::after{transform:rotate(90deg)}
+  #chips-qa{max-height:210px;overflow-y:auto;padding:0 16px 10px}
+  /* answer card */
+  .ans .ans-text{font-size:14.5px}
+  .ans .ans-text p:first-child{margin-top:0}
+  .ans-sec{margin-top:10px;border-top:1px dashed var(--line);padding-top:8px}
+  .ans-h{font-size:12.5px;font-weight:600;color:var(--accent);margin-bottom:4px}
+  .ans-foot{margin-top:10px;display:flex;flex-wrap:wrap;gap:6px}
+  .ans-foot span{font-size:11.5px;background:var(--soft);border:1px solid var(--line);border-radius:999px;padding:2px 9px;color:#555}
+  .ans-tools{margin-top:8px;font-size:12px}
+  .ans-tools summary{color:var(--muted);font-weight:500;font-size:11.5px}
+  .ans-tools .step span{color:var(--muted);font-size:11px}.ans-tools .step .e{color:var(--red)}
+  .chips .lbl{width:100%;font-size:11.5px;color:var(--muted);font-weight:600}
+  .aibtn{border:1px solid var(--accent);background:var(--accent-l);color:var(--accent);border-radius:10px;padding:6px 12px;
+    font:inherit;font-size:12.5px;font-weight:600;cursor:pointer;width:100%}
+  .aibtn:hover{background:var(--accent);color:#fff}
+  a.aibtn.rep{display:block;text-align:center;text-decoration:none;background:#fff;color:var(--accent)}
+  a.aibtn.rep:hover{background:var(--accent);color:#fff}
+  .pdferr{margin-top:6px;padding:7px 10px;border-radius:8px;background:#fdecea;color:#a3271c;font-size:12.5px;white-space:pre-wrap}
+  .sum.two{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+  .sum.cached{background:#eef6f2;border:1px dashed var(--green);border-radius:10px;padding:6px 10px;color:var(--accent)}
+  .badge{border-radius:999px;padding:2px 10px;color:#fff;font-weight:600;font-size:12px}
+
+  /* ---------- map ---------- */
   .mapwrap{position:relative;overflow:hidden}
-  #map{position:absolute;inset:0;border-radius:14px}
-  .legend{position:absolute;bottom:14px;left:14px;z-index:500;background:#fffdf8ee;border:1px solid var(--line);
-    border-radius:10px;padding:8px 10px;font-size:12px;max-height:45%;overflow:auto;min-width:170px;box-shadow:var(--shadow)}
-  .legend b{display:block;margin-bottom:4px}
-  .legend div{display:flex;align-items:center;gap:6px;margin:2px 0}
-  .legend span{width:14px;height:10px;border-radius:2px;display:inline-block;border:1px solid #0002}
-  .leaflet-container{font-family:inherit}
-  .leaflet-popup-content{direction:rtl;text-align:right;font-size:13px;line-height:1.6}
+  #map{position:absolute;inset:0;border-radius:var(--r)}
+  .leaflet-container{font-family:inherit;background:#e9e5dc}
+  .leaflet-bar,.leaflet-control-layers{border:1px solid var(--line)!important;border-radius:12px!important;box-shadow:var(--shadow)!important;overflow:hidden}
+  .leaflet-popup-content-wrapper{border-radius:14px;box-shadow:var(--shadow)}
+  .leaflet-popup-content{direction:rtl;text-align:right;font-size:13px;line-height:1.65}
   .qmark{background:var(--accent-2);border:3px solid #fff;border-radius:50%;box-shadow:0 0 0 2px var(--accent-2)}
-  .studyctl{background:#fffdf8f0;border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:12.5px;
-    box-shadow:var(--shadow);min-width:190px;direction:rtl}
-  .studyctl button{width:100%;background:var(--accent);color:#fff;border:0;border-radius:8px;padding:6px;font:inherit;cursor:pointer;margin-bottom:6px}
-  .studyctl label{display:flex;align-items:center;gap:6px;margin:3px 0}
-  .studyctl .yrs{display:flex;justify-content:space-between;font-weight:600;margin-top:4px}
-  .studyctl input[type=range]{width:100%}
-  .risklbl{background:#fffffff0;border:1px solid #0003;border-radius:4px;padding:0 4px;font-size:11px;font-weight:700;
-    box-shadow:none;direction:ltr}
+  .mapempty{position:absolute;inset:0;display:grid;place-items:center;z-index:450;pointer-events:none}
+  .mapempty .box{pointer-events:auto;background:#fffdf8f2;backdrop-filter:blur(4px);border:1px solid var(--line);border-radius:20px;
+    padding:22px 26px;box-shadow:var(--shadow);text-align:center;max-width:380px}
+  .mapempty .big{font-size:34px}.empty h3{margin:6px 0 4px;font-size:17px;color:var(--accent)}
+  .mapempty p{margin:0;color:var(--muted);font-size:13px;line-height:1.7}
+  .mapempty.hide{display:none}
+  .mapempty.fade{opacity:0;transition:opacity .7s}
+  .legend{position:absolute;bottom:16px;left:16px;z-index:500;background:#fffdf8f5;backdrop-filter:blur(4px);border:1px solid var(--line);
+    border-radius:14px;font-size:12px;max-height:52%;min-width:200px;box-shadow:var(--shadow);display:flex;flex-direction:column;overflow:hidden}
+  .legend .lg-h{display:flex;justify-content:space-between;align-items:center;padding:8px 12px;font-weight:600;cursor:pointer;
+    border-bottom:1px solid var(--line);color:var(--accent)}
+  .legend .lg-h::after{content:"▾";transition:.2s}.legend.closed .lg-h::after{transform:rotate(90deg)}
+  .legend.closed .lg-b{display:none}.legend.closed .lg-h{border-bottom:0}
+  .legend .lg-b{padding:6px 12px 10px;overflow:auto}
+  .legend b{display:block;margin:6px 0 3px;color:var(--muted);font-size:11.5px}
+  .legend div.it{display:flex;align-items:center;gap:7px;margin:3px 0}
+  .legend span{width:14px;height:10px;border-radius:3px;display:inline-block;border:1px solid #0002;flex:none}
+  .studyctl{background:#fffdf8f5;backdrop-filter:blur(4px);border:1px solid var(--line);border-radius:14px;padding:10px 12px;font-size:12.5px;
+    box-shadow:var(--shadow);min-width:210px;direction:rtl}
+  .studyctl .ct{font-weight:600;color:var(--accent);margin-bottom:6px;font-size:12.5px}
+  .studyctl button{width:100%;background:var(--accent);color:#fff;border:0;border-radius:9px;padding:6px;font:inherit;cursor:pointer;margin-bottom:6px}
+  .studyctl button:hover{background:var(--accent-d)}
+  .studyctl label{display:flex;align-items:center;gap:7px;margin:4px 0;cursor:pointer}
+  .studyctl input[type=checkbox]{accent-color:var(--accent)}
+  .studyctl .yrs{display:flex;justify-content:space-between;font-weight:600;margin-top:8px;font-size:12px}
+  .studyctl input[type=range]{width:100%;accent-color:var(--accent)}
+  .risklbl{background:#fff;border:0;border-radius:6px;padding:0 5px;font-size:11px;font-weight:700;
+    box-shadow:0 1px 3px #0003;direction:ltr}
   .risklbl::before{display:none}
+  .risklbl.red{background:var(--red);color:#fff}
   .hide-lbl .risklbl{display:none}
-  @media (max-width:1000px){.kpis{grid-template-columns:repeat(3,1fr)}main{grid-template-columns:1fr;grid-template-rows:60vh 70vh}}
+  @media (max-width:1100px){.kpis{grid-template-columns:1fr 1fr}main{grid-template-columns:1fr;grid-template-rows:60vh 70vh}}
 </style>
 </head>
 <body>
@@ -97,8 +249,8 @@
   <header>
     <div class="logo">ن</div>
     <div>
-      <h1>مساعد التخطيط العمراني - نابلس</h1>
-      <div class="sub">GIS + MCP + RAG + LLM · المخطط الهيكلي المصادق، بيانات OSM، الأنظمة والقوانين</div>
+      <div class="ttl-row"><h1 id="h-title">مساعد التخطيط العمراني</h1><span class="place empty" id="h-place">📍 فلسطين — لم تُختر منطقة</span></div>
+      <div class="sub" id="h-sub">اختر منطقة للبدء: اكتب اسم مكان في المحادثة، أو انقر بالزر الأيمن على الخريطة</div>
     </div>
     <div class="status">
       <div class="pill"><span class="dot wait" id="st-llm"></span><span id="st-llm-t">LLM</span></div>
@@ -109,47 +261,90 @@
   </header>
 
   <section class="kpis">
-    <div class="kpi"><div class="v" id="k-area">–</div><div class="l">مساحة المخطط (كم²)</div></div>
-    <div class="kpi"><div class="v" id="k-new">–</div><div class="l">مبانٍ جديدة 2022-2026 (منطقة الدراسة)</div></div>
-    <div class="kpi red"><div class="v" id="k-red">–</div><div class="l">خطورة عالية (أحمر)</div></div>
-    <div class="kpi yellow"><div class="v" id="k-yel">–</div><div class="l">تحتاج مراجعة (أصفر)</div></div>
-    <div class="kpi"><div class="v" id="k-sch">–</div><div class="l">مدارس ورياض أطفال</div></div>
-    <div class="kpi"><div class="v" id="k-hl">–</div><div class="l">مرافق صحية</div></div>
-    <div class="kpi"><div class="v" id="k-pk">–</div><div class="l">حدائق قائمة (دونم)</div></div>
+    <div class="kgroup"><div class="gt">المنطقة</div><div class="row"><div class="kpi "><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4"/></svg></div><div style="min-width:0"><div class="v" id="k-area">–</div><div class="l">المساحة (كم²)</div></div></div></div></div>
+    <div class="kgroup"><div class="gt">المباني</div><div class="row"><div class="kpi "><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 21V8l8-5 8 5v13"/><path d="M9 21v-6h6v6"/></svg></div><div style="min-width:0"><div class="v" id="k-bld">–</div><div class="l" id="l-bld">في الصورة الحديثة</div></div></div><div class="kpi "><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 21V10l7-5 7 5"/><path d="M19 3v6M16 6h6"/><path d="M8 21v-5h4v5"/></svg></div><div style="min-width:0"><div class="v" id="k-new">–</div><div class="l" id="l-new">جديدة بين الصورتين</div></div></div></div></div>
+    <div class="kgroup"><div class="gt">المخالفات المحتملة</div><div class="row"><div class="kpi red"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3 2 21h20L12 3z"/><path d="M12 10v5M12 18h.01"/></svg></div><div style="min-width:0"><div class="v" id="k-red">–</div><div class="l">خطورة عالية</div></div></div><div class="kpi yellow"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></div><div style="min-width:0"><div class="v" id="k-yel">–</div><div class="l">تحتاج مراجعة</div></div></div></div></div>
+    <div class="kgroup"><div class="gt">الخدمات (OSM)</div><div class="row"><div class="kpi "><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="m2 9 10-5 10 5-10 5z"/><path d="M6 11v5c3 2 9 2 12 0v-5"/></svg></div><div style="min-width:0"><div class="v" id="k-sch">–</div><div class="l">مدارس</div></div></div><div class="kpi "><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="3" y="3" width="18" height="18" rx="5"/><path d="M12 8v8M8 12h8"/></svg></div><div style="min-width:0"><div class="v" id="k-hl">–</div><div class="l">مرافق صحية</div></div></div></div></div>
   </section>
 
   <main>
     <section class="card chat">
-      <div class="chat-h"><b>اسأل عن نابلس</b><button id="clear">محادثة جديدة</button></div>
-      <div class="msgs" id="msgs">
-        <div class="msg bot"><div class="body">
-          مرحباً! أستطيع الإجابة عن أسئلة التخطيط في مدينة نابلس اعتماداً على <b>المخطط الهيكلي المصادق</b>،
-          و<b>بيانات الخرائط</b> (طرق، مدارس، مراكز صحية، حدائق)، و<b>نتائج كشف المخالفات</b>،
-          و<b>الأنظمة والقوانين</b> مع ذكر رقم المادة. جرّب أحد الأسئلة أدناه.
-        </div></div>
+      <div class="progstrip" id="progstrip" title="اضغط لعرض خطوات التحليل">
+        <span class="ps-ic" id="ps-ic"></span><span class="ps-t" id="ps-text"></span><span class="ps-p" id="ps-pct"></span>
+        <i id="ps-bar"></i>
       </div>
-      <div class="chips" id="chips"></div>
-      <form id="f">
-        <textarea id="q" placeholder="اكتب سؤالك هنا…  (Enter للإرسال)"></textarea>
-        <button id="send">إرسال</button>
-      </form>
+      <div class="tabs" id="tabs">
+        <button data-tab="an" class="on">📊 التحليل <span class="tb" id="tb-an"></span></button>
+        <button data-tab="qa">💬 الأسئلة <span class="tb" id="tb-qa"></span></button>
+      </div>
+
+      <div class="pane on" id="pane-an">
+        <div class="msgs" id="msgs-an">
+          <div class="msg bot"><div class="body">
+            <b>🔎 حلّل منطقة:</b> اكتب اسم أي مكان في فلسطين، أو انقر بالزر الأيمن على الخريطة.<br>
+            أحمّل صورتين (قديمة وحديثة)، وأكشف المباني الجديدة، وأفحصها مقابل <b>المخطط الهيكلي المصادق</b> (GeoMOLG)،
+            وتظهر كل خطوة هنا أثناء التنفيذ.<br>
+            <span style="color:var(--muted)">أثناء التحليل يمكنك الانتقال إلى <b>💬 الأسئلة</b> والسؤال عن المنطقة فوراً.</span>
+          </div></div>
+        </div>
+        <details class="qbox" id="savedbox" open><summary id="saved-s">📌 المناطق المحللة</summary><div class="chips" id="chips-saved"></div></details>
+        <div class="chips" id="chips-an"></div>
+        <div class="composer">
+          <div class="modebar">
+            <span class="opts" id="opts">
+              <label>الحجم</label><select id="aoiSize" title="حجم المنطقة">
+                <option value="500">500 م</option><option value="800" selected>800 م</option>
+                <option value="1200">1.2 كم</option><option value="2000">2 كم</option>
+              </select>
+              <label>الدقة</label><select id="quality" title="دقة كشف المباني: دقيق = 4 تمريرات لـ geoai (أبطأ، يكتشف مباني أكثر)">
+                <option value="accurate" selected>دقيق</option><option value="fast">سريع</option>
+              </select>
+            </span>
+          </div>
+          <form id="f-an">
+            <textarea id="q-an" placeholder="اسم مكان في فلسطين… مثلاً: عصيرة الشمالية  (Enter)"></textarea>
+            <button id="send-an">حلّل</button>
+          </form>
+        </div>
+      </div>
+
+      <div class="pane" id="pane-qa">
+        <div class="areabar" id="areabar"><span>📍</span><span id="areabar-t">لم تُختر منطقة بعد — يمكنك السؤال عن الأنظمة والقوانين</span>
+          <button id="clear" title="محادثة جديدة">محادثة جديدة</button></div>
+        <div class="msgs" id="msgs-qa">
+          <div class="msg bot"><div class="body">
+            اسأل عن <b>المنطقة المختارة</b>: استعمالات الأرض في المخطط الهيكلي، المدارس والمرافق الصحية والحدائق والطرق،
+            ثم <b>المباني الجديدة ونسبة خطورتها</b> عند انتهاء التحليل، مع <b>الأنظمة والقوانين</b> وذكر رقم المادة.
+          </div></div>
+        </div>
+        <details class="qbox" id="qbox" open><summary id="qbox-s">❓ أسئلة جاهزة</summary><div class="chips" id="chips-qa"></div></details>
+        <div class="composer">
+          <form id="f-qa">
+            <textarea id="q-qa" placeholder="اكتب سؤالك هنا…  (Enter للإرسال)"></textarea>
+            <button id="send-qa">إرسال</button>
+          </form>
+        </div>
+      </div>
     </section>
 
     <section class="card mapwrap">
       <div id="map"></div>
-      <div class="legend" id="legend"></div>
+      <div class="legend" id="legend" style="display:none"></div>
+      <div class="busynote" id="busynote">⏳ جارٍ تحليل المنطقة… يمكنك اختيار منطقة أخرى بعد انتهاء التحليل</div>
+      <div class="mapempty" id="empty"><div class="box"><div class="big">🗺️</div><h3>اختر منطقة للبدء</h3>
+        <p>اكتب اسم بلدة أو حي في المحادثة (مثلاً: عصيرة الشمالية)،<br>أو انقر بالزر الأيمن على أي نقطة في الخريطة.<br>
+        ستتحول الصفحة كلها إلى تلك المنطقة: المخطط الهيكلي، الخدمات، والمباني الجديدة.</p></div></div>
     </section>
   </main>
 </div>
 
 <script>
 const EXAMPLES = [
-  "ما هو استعمال الأرض عند الحرم الجديد لجامعة النجاح؟ وما أقرب مدرسة ومركز صحي؟",
+  "ما المباني الخطرة في هذه المنطقة ولماذا؟",
+  "كيف تم تحليل هذه المنطقة؟ اشرح الخطوات",
   "ما الارتدادات ونسبة البناء المسموحة في منطقة سكن ب حسب النظام؟",
-  "ما هي المباني ذات الخطورة العالية ولماذا؟",
-  "ما توزيع استعمالات الأراضي في نابلس؟",
-  "كم مدرسة تقع ضمن 1 كم من دوار الشهداء؟",
-  "هل يجوز البناء على أرض مخصصة كشارع مصدق؟ وما عقوبة البناء دون ترخيص؟"
+  "هل يجوز البناء على أرض مخصصة كشارع مصدق؟ وما عقوبة البناء دون ترخيص؟",
+  "ما الأماكن التي تم تحليلها حتى الآن؟"
 ];
 
 /* ---------------- land-use colours (same scheme as QGIS) ---------------- */
@@ -163,7 +358,13 @@ const RISK = {Red:"#c0392b", Yellow:"#e0a526", Green:"#2e8b57"};
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 
 /* ---------------- map ---------------- */
-const map = L.map("map", {zoomControl:true}).setView([32.2211, 35.2544], 13);
+const map = L.map("map", {zoomControl:true}).fitBounds([[31.22, 34.22], [32.55, 35.57]]);   // all Palestine
+// opening animation: Palestine first, then fly to Nablus (unless the user already chose an area)
+setTimeout(() => {
+  if (aoiRect) return;
+  map.flyTo([32.2211, 35.2544], 13, {duration: 2.5});
+  map.once("moveend", () => { const e = document.getElementById("empty"); e.classList.add("fade"); setTimeout(() => e.classList.add("hide"), 700); });
+}, 1200);
 const osm = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
   {maxZoom:19, attribution:"© OpenStreetMap contributors"}).addTo(map);
 const sat = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
@@ -171,87 +372,351 @@ const sat = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Wo
 const popup = p => Object.entries(p).filter(([k,v]) => !k.startsWith("_") && v !== null && v !== "")
   .map(([k,v]) => `<b>${esc(k)}:</b> ${esc(v)}`).join("<br>");
 
-const overlays = {};
-const LAYER_STYLE = {
-  boundary: {name:"حدود المخطط", on:true, opts:{style:{color:"#7a0019", weight:2.5, dashArray:"6 5", fill:false}}},
-  landuse:  {name:"استعمالات الأراضي (المخطط الهيكلي)", on:true,
-             opts:{style:f => ({color:"#fff", weight:.3, fillOpacity:.55, fillColor:luColor(f.properties.landuse_arabic)})}},
-  roads:    {name:"الطرق (OSM)", on:false, opts:{style:f => {
-              const h=f.properties.highway; const main=["motorway","trunk","primary","primary_link","trunk_link"].includes(h);
-              const sec=["secondary","tertiary","secondary_link","tertiary_link"].includes(h);
-              return {color: main?"#c0392b":sec?"#e67e22":"#666", weight: main?3:sec?2:.8, opacity:.9};}}},
-  parks:    {name:"الحدائق (OSM)", on:false, opts:{style:{color:"#00441b", weight:1, fillColor:"#1a9850", fillOpacity:.7}}},
-  schools:  {name:"المدارس (OSM)", on:true, opts:{pointToLayer:(f,ll)=>L.circleMarker(ll,{radius:5,color:"#fff",weight:1.5,fillColor:"#1f78b4",fillOpacity:1})}},
-  health:   {name:"المرافق الصحية (OSM)", on:true, opts:{pointToLayer:(f,ll)=>L.circleMarker(ll,{radius:5,color:"#fff",weight:1.5,fillColor:"#e31a1c",fillOpacity:1})}},
-  risk:     {name:"خطورة المخالفات 2022-2026", on:true, opts:{style:f=>({color:RISK[f.properties.risk]||"#555", weight:2, fillColor:RISK[f.properties.risk]||"#555", fillOpacity:.75})}},
-};
 const ctrl = L.control.layers({"خريطة OSM":osm, "صور فضائية":sat}, {}, {collapsed:true, position:"topleft"}).addTo(map);
 
-async function loadLayers(){
-  for (const [key, cfg] of Object.entries(LAYER_STYLE)){
-    try{
-      const gj = await (await fetch(`/api/layers/${key}`)).json();
-      if (!gj.features) continue;
-      const lyr = L.geoJSON(gj, {...cfg.opts, onEachFeature:(f,l)=>{
-        l.bindPopup(popup(f.properties));
-        if (key === "risk" && f.properties.risk_score >= 20)
-          l.bindTooltip(`#${f.properties.building_id} ${f.properties.risk_score}%`,
-                        {permanent:true, direction:"right", offset:[6,0], className:"risklbl"});
-      }});
-      overlays[key] = lyr; ctrl.addOverlay(lyr, cfg.name);
-      if (cfg.on) lyr.addTo(map);
-      if (key === "boundary") map.fitBounds(lyr.getBounds(), {padding:[10,10]});
-    }catch(e){ console.warn("layer", key, e); }
-  }
-  overlays.risk && overlays.risk.bringToFront();
+/* ---------------- layers of the selected area (master plan + OpenStreetMap), loaded per area ---------------- */
+let areaLayers = {}, ctx = null, ctxFor = null;
+const roadStyle = f => { const h = f.properties.highway;
+  const main = ["motorway","trunk","primary","primary_link","trunk_link"].includes(h);
+  const sec = ["secondary","tertiary","secondary_link","tertiary_link"].includes(h);
+  return {color: main ? "#c0392b" : sec ? "#e67e22" : "#ffffff", weight: main ? 3 : sec ? 2 : 1.2, opacity:.9}; };
+const dotLayer = (gj, color) => L.geoJSON(gj, {pointToLayer:(f,ll)=>L.circleMarker(ll,{radius:6,color:"#fff",weight:1.5,fillColor:color,fillOpacity:1}),
+  onEachFeature:(f,l)=>l.bindPopup(`<b>${esc(f.properties.name || "بدون اسم")}</b><br>${esc(f.properties.type)}`)});
+function clearArea(){
+  Object.values(areaLayers).forEach(l => { map.removeLayer(l); ctrl.removeLayer(l); });
+  areaLayers = {}; ctx = null; ctxFor = null; osmCounts = null;
+  ["k-area","k-bld","k-new","k-red","k-yel","k-sch","k-hl"].forEach(id => setK(id, "…"));
+  document.getElementById("legend").style.display = "none";
 }
-
-/* ---------------- study area + 2022/2026 imagery (as in QGIS) ---------------- */
-map.createPane("imagery"); map.getPane("imagery").style.zIndex = 350;      // under the vector layers
-let studyLayer = null, img22 = null, img26 = null;
-async function loadStudyArea(){
+async function loadContext(aid){
+  if (ctxFor === aid) return; ctxFor = aid;
+  loadOsm(aid);                                         // slower – arrives on its own
   try{
-    const d = await (await fetch("/static/data/study_v2.json")).json();
-    const b = y => [[d[y].south, d[y].west], [d[y].north, d[y].east]];
-    img22 = L.imageOverlay("/static/data/img_2022.webp", b("2022"), {pane:"imagery", opacity:1});
-    img26 = L.imageOverlay("/static/data/img_2026.webp", b("2026"), {pane:"imagery", opacity:1});
-    studyLayer = L.geoJSON(d.study_area, {style:{color:"#ffe600", weight:3, fill:false}, interactive:false});
-    ctrl.addOverlay(studyLayer, "منطقة الدراسة"); ctrl.addOverlay(img26, "صورة فضائية 2026"); ctrl.addOverlay(img22, "صورة فضائية 2022");
-    studyLayer.addTo(map); img22.addTo(map); img26.addTo(map);
-  }catch(e){ console.warn("study area", e); }
+    const res = await fetch(`/api/aoi/${aid}/context`); if (!res.ok) throw new Error(res.statusText);
+    const c = await res.json(); if (ctxFor !== aid) return; ctx = c;
+    if (c.plan.features.length)
+      addAreaLayer("plan", L.geoJSON(c.plan, {style:f => ({color:"#fff", weight:.6, fillOpacity:.35, fillColor:luColor(f.properties.LandUse_Arabic)}),
+        onEachFeature:(f,l)=>{ const p = f.properties;
+          l.bindPopup(`<b>${esc(p.LandUse_Arabic)}</b><br>${esc(p.CommunityName_Arabic)} — مصادقة ${esc(String(p.ApprovalYear ?? "").split(".")[0])}<br>
+            المساحة في المنطقة: ${(p.area_m2/1000).toFixed(1)} دونم<br><small>${esc(p.Status_Arabic || "")} ${esc(p.Ref_MOLG || "")}</small>`); }}),
+        "المخطط الهيكلي المصادق (GeoMOLG)", document.getElementById("showLu").checked);
+    setK("k-area", c.area_km2);
+    setPlace(shortName(c.name));
+    const comm = (c.communities || []).slice(0, 2).map(x => `${x.name} (${x.year || "؟"})`).join("، ");
+    document.getElementById("h-sub").textContent = `صورتان: ${c.old_date} ← ${c.new_date} · ` +
+      (comm ? `المخطط الهيكلي: ${comm}` : "لا يوجد مخطط هيكلي مصادق في بيانات GeoMOLG لهذه المنطقة") +
+      (c.errors.length ? " · ⚠️ " + c.errors.join(" · ") : "");
+    legend(); if (currentArea) renderQaChips();          // questions can now name the area's main zone
+  }catch(e){ console.warn("context", e); if (ctxFor === aid) ctxFor = null;     // allow one retry when the analysis ends
+    document.getElementById("h-sub").textContent = "⚠️ تعذر تحميل المخطط الهيكلي لهذه المنطقة"; }
 }
-const StudyCtl = L.Control.extend({ onAdd(){
+function addAreaLayer(key, lyr, name, on){
+  areaLayers[key] = lyr; ctrl.addOverlay(lyr, name); if (on) lyr.addTo(map);
+  bLayer && bLayer.bringToFront(); detLayers.forEach(l => l.bringToFront());
+}
+let osmCounts = null;
+async function loadOsm(aid){
+  osmCounts = null;
+  try{
+    const r = await (await fetch(`/api/aoi/${aid}/osm`)).json(); if (ctxFor !== aid) return;
+    if (!r.counts){ throw new Error(r.error || "OSM"); }
+    const o = r.layers; osmCounts = r.counts;
+    if (o.roads.features.length) addAreaLayer("roads", L.geoJSON(o.roads, {style:roadStyle, onEachFeature:(f,l)=>l.bindPopup(esc(f.properties.name || f.properties.highway))}), "الطرق (OSM)", false);
+    if (o.parks.features.length) addAreaLayer("parks", L.geoJSON(o.parks, {style:{color:"#00441b", weight:1, fillColor:"#1a9850", fillOpacity:.6}}), "الحدائق والملاعب (OSM)", true);
+    if (o.schools.features.length) addAreaLayer("schools", dotLayer(o.schools, "#1f78b4"), "المدارس (OSM)", true);
+    if (o.health.features.length) addAreaLayer("health", dotLayer(o.health, "#e31a1c"), "المرافق الصحية (OSM)", true);
+    setK("k-sch", r.counts.schools); setK("k-hl", r.counts.health);
+  }catch(e){
+    console.warn("osm", e); if (ctxFor !== aid) return;
+    setK("k-sch", "—"); setK("k-hl", "—");
+    document.getElementById("k-sch").title = document.getElementById("k-hl").title = "تعذر الاتصال بـ OpenStreetMap: " + e.message;
+  }
+  legend();
+}
+function setPlace(name){
+  const el = document.getElementById("h-place");
+  el.textContent = "📍 " + name; el.classList.remove("empty"); el.title = name;
+  document.title = "مساعد التخطيط العمراني - " + name;
+}
+const shortName = n => String(n || "").replace(/[\u2068\u2069]/g, "").split(",").slice(0, 2).join("،");
+
+/* ---------------- images of the selected area + swipe ---------------- */
+map.createPane("imagery"); map.getPane("imagery").style.zIndex = 350;      // under the vector layers
+let img22 = null, img26 = null;                      // old / new image of the selected area
+const ImgCtl = L.Control.extend({ onAdd(){
   const div = L.DomUtil.create("div", "studyctl");
-  div.innerHTML = `<button id="goStudy">منطقة الدراسة</button>
+  div.id = "imgctl"; div.style.display = "none";
+  div.innerHTML = `<div class="ct">🛰️ الصور والطبقات</div><button id="goArea">تكبير إلى المنطقة</button>
     <label><input type="checkbox" id="showImg" checked> إظهار الصور الفضائية</label>
-    <label><input type="checkbox" id="showLu" checked> استعمالات الأراضي فوق الصور</label>
-    <div class="yrs" dir="ltr"><span>2022</span><span>2026</span></div>
-    <input type="range" id="swipe" dir="ltr" min="0" max="100" value="100" title="اسحب للمقارنة بين 2022 و 2026">`;
+    <label><input type="checkbox" id="showLu" checked> المخطط الهيكلي فوق الصور</label>
+    <div class="yrs" dir="ltr"><span>–</span><span>–</span></div>
+    <input type="range" id="swipe" dir="ltr" min="0" max="100" value="100" title="اسحب للمقارنة بين الصورتين">`;
   L.DomEvent.disableClickPropagation(div); L.DomEvent.disableScrollPropagation(div);
   return div; }});
-new StudyCtl({position:"topright"}).addTo(map);
-document.getElementById("goStudy").onclick = () => {
-  if (studyLayer) map.fitBounds(studyLayer.getBounds(), {padding:[20,20]});
-  [img22, img26, studyLayer, overlays.risk].forEach(l => l && !map.hasLayer(l) && l.addTo(map));
-  document.getElementById("showImg").checked = true;
-};
+new ImgCtl({position:"topright"}).addTo(map);
+document.getElementById("goArea").onclick = () => aoiRect && map.fitBounds(aoiRect.getBounds(), {padding:[20,20]});
 document.getElementById("showImg").onchange = e => [img22, img26].forEach(l => l && (e.target.checked ? l.addTo(map) : map.removeLayer(l)));
-document.getElementById("showLu").onchange = e => overlays.landuse && (e.target.checked ? overlays.landuse.addTo(map) : map.removeLayer(overlays.landuse));
+document.getElementById("showLu").onchange = e => areaLayers.plan && (e.target.checked ? areaLayers.plan.addTo(map) : map.removeLayer(areaLayers.plan));
 document.getElementById("swipe").oninput = e => img26 && img26.setOpacity(e.target.value / 100);
 const lblToggle = () => map.getContainer().classList.toggle("hide-lbl", map.getZoom() < 16);
 map.on("zoomend", lblToggle); lblToggle();
 
+
+/* ---------------- search a place -> two dates of imagery via API (live steps) ---------------- */
+const STEP_AR = {geocode:"1. البحث عن المكان", dates:"2. اختيار تاريخي الصور", download_old:"3. تحميل الصورة القديمة",
+                 download_new:"4. تحميل الصورة الحديثة", download:"3. تحميل الصور",
+                 detect_new:"5. كشف المباني في الصورة الحديثة", detect_old:"6. كشف المباني في الصورة القديمة",
+                 change:"7. تحديد المباني الجديدة", risk:"8. فحص المخطط الهيكلي وحساب الخطورة",
+                 save:"9. الحفظ في قاعدة البيانات (PostGIS)",
+                 done:"✔ جاهز", error:"خطأ"};
+const CHANGE = {new:{c:"#e3262b", ar:"جديد", w:2.5, f:.35}, uncertain:{c:"#f39c12", ar:"غير مؤكد", w:2, f:.2},
+                unchanged:{c:"#d9d9d9", ar:"قائم سابقاً", w:1, f:0}};
+let bLayer = null, detLayers = [];
+const MIN_SHOW = 20;               // on the map a new building is coloured and labelled only above 20 % (the report lists all)
+const shown = p => p.change_type !== "unchanged" && p.risk_score !== null && p.risk_score !== undefined && p.risk_score > MIN_SHOW;
+const RISK_AR = {Red:"خطورة عالية", Yellow:"تحتاج مراجعة", Green:"خطورة منخفضة", "no plan":"لا يوجد مخطط"};
+const POP = {autoPanPaddingTopLeft: L.point(60, 170), autoPanPaddingBottomRight: L.point(20, 20)};  // clear of the panels
+function clearDetections(){ detLayers.forEach(l => { map.removeLayer(l); ctrl.removeLayer(l); }); detLayers = []; }
+// step 5/6: geoai outlines as soon as detection finishes (before the final result)
+async function showDetections(url, which){
+  const gj = await (await fetch(url)).json();
+  const isNew = which === "new";
+  const lyr = L.geoJSON(gj, {interactive:false, style: isNew
+      ? {color:"#00d5ff", weight:2, fillColor:"#00d5ff", fillOpacity:.15}
+      : {color:"#ffffff", weight:1.2, dashArray:"4 3", fill:false}}).addTo(map);
+  ctrl.addOverlay(lyr, isNew ? "geoai: مباني الصورة الحديثة" : "geoai: مباني الصورة القديمة");
+  detLayers.push(lyr);
+}
+// final: new / uncertain buildings coloured by risk with the risk %, existing ones grey
+const finalStyle = p => {
+  if (p.change_type === "unchanged") return {color:"#d9d9d9", weight:1, fillOpacity:0};
+  if (!shown(p)) return {color:"#d9d9d9", weight:1.2, dashArray:"3 3", fillOpacity:0};   // low risk: kept quiet
+  const c = RISK[p.risk] || CHANGE[p.change_type].c;
+  return {color:c, weight:p.change_type === "new" ? 2.5 : 2, dashArray:p.change_type === "uncertain" ? "5 4" : null,
+          fillColor:c, fillOpacity:p.risk === "Red" ? .9 : .35};   // Red = solid fill
+};
+async function showBuildings(url){
+  bLayer && (map.removeLayer(bLayer), ctrl.removeLayer(bLayer));
+  const gj = await (await fetch(url)).json();
+  clearDetections();
+  const rank = p => !shown(p) ? 0 : ({Green:1, "no plan":2, Yellow:3, Red:4}[p.risk] || 1);
+  gj.features.sort((a, b) => rank(a.properties) - rank(b.properties));
+  bLayer = L.geoJSON(gj, {style: f => finalStyle(f.properties),
+    onEachFeature: (f, l) => {
+      const p = f.properties, ch = CHANGE[p.change_type] || CHANGE.unchanged;
+      const rc = RISK[p.risk] || "#555", scored = p.risk_score !== null && p.risk_score !== undefined;
+      let html = `<b>مبنى #${p.building_id} — <span style="color:${ch.c}">${ch.ar}</span></b><br>المساحة: ${p.area_m2} م²`;
+      if (p.change_type !== "unchanged"){
+        html += `<br><b>الخطورة: <span style="color:${rc}">${RISK_AR[p.risk] || esc(p.risk)}${scored ? " — " + p.risk_score + "%" : ""}</span></b>`;
+        if (p.zone) html += `<br>المنطقة في المخطط: ${esc(p.zone)}${p.community ? " (" + esc(p.community) + (p.plan_year ? "، " + esc(p.plan_year) : "") + ")" : ""}`;
+        if (p.reason_ar) html += `<br>السبب: ${esc(p.reason_ar)}`;
+        html += `<br><small>التغير: ${esc(p.change_reason_ar)}</small>`;
+        if (scored) html += `<br><small dir="ltr">score = certainty ${p.certainty} × severity ${p.severity} × size ${p.size_factor} × clarity ${p.plan_clarity}</small>`;
+      } else html += `<br><small>${esc(p.change_reason_ar)}</small>`;
+      l.bindPopup(html, POP);
+      if (shown(p))   // only buildings that really look like violations (> 20 %)
+        l.bindTooltip(`#${p.building_id} · ${p.risk_score}%`, {permanent:true, direction:"right", offset:[6,0],
+                      className:"risklbl" + (p.risk === "Red" ? " red" : "")});
+    }});
+  ctrl.addOverlay(bLayer, "نتيجة التحليل (الخطورة)"); bLayer.addTo(map);
+}
+// PDF: fetched first, so a server problem is shown here instead of a failed download in the browser
+async function downloadPdf(id, el){
+  const box = el.closest(".sum").nextElementSibling, label = el.innerHTML;
+  box.hidden = true; el.innerHTML = "⏳ جارٍ تجهيز PDF…"; el.style.pointerEvents = "none";
+  try {
+    const r = await fetch(`/api/aoi/${id}/report.pdf`);
+    if (!r.ok){
+      let msg = `HTTP ${r.status}`;
+      try { msg = (await r.json()).detail || msg; } catch(e){}
+      if (r.status === 404 && msg === "Not Found") msg = "أعد تشغيل لوحة التحكم (الخادم القديم لا يعرف رابط PDF).";
+      throw new Error(msg);
+    }
+    const blob = await r.blob();
+    const cd = r.headers.get("content-disposition") || "", m = cd.match(/filename\*=UTF-8''([^;]+)/);
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob); a.download = m ? decodeURIComponent(m[1]) : `report_${id}.pdf`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  } catch(e){
+    box.hidden = false; box.textContent = "تعذر تحميل PDF: " + e.message;
+  } finally { el.innerHTML = label; el.style.pointerEvents = ""; }
+  return false;
+}
+let aoiRect = null, es = null, lastCenter = null, searchImgs = [];   // lastCenter = place of the last search
+// the analysis is shown as a chat message whose steps update live (the chat scrolls down with them)
+// while an area is being analysed, choosing another area is locked (right-click, place names, size, accuracy)
+let busy = false;
+function setBusy(v){
+  busy = v; document.body.classList.toggle("busy", v);
+  ["aoiSize", "quality"].forEach(id => document.getElementById(id).disabled = v);
+}
+function busyNotice(){
+  const n = document.getElementById("busynote");
+  n.classList.remove("flash"); void n.offsetWidth; n.classList.add("flash");
+}
+function runSearch(params, label){
+  if (busy){ busyNotice(); return; }
+  if (es) es.close();
+  setBusy(true);
+  setTab("an"); document.getElementById("tb-an").textContent = "⏳"; document.getElementById("tb-an").className = "tb";
+  if (label) add(esc(label), "user", msgsAn);
+  document.getElementById("empty").classList.add("hide");
+  const card = add(`<div class="body"><div class="head"><span class="st run"></span><div class="ttl">تحليل المنطقة…</div><span class="pct">0%</span></div>
+      <div class="pbar"><i></i></div>
+      <details class="stepbox" open><summary>خطوات التحليل</summary><ol class="steps"></ol></details></div>`, "bot anl", msgsAn);
+  const stepsEl = card.querySelector(".steps"), ttl = card.querySelector(".ttl"), st = card.querySelector(".st"),
+        bar = card.querySelector(".pbar i"), pct = card.querySelector(".pct"), box = card.querySelector(".stepbox");
+  const ORDER = ["geocode","dates","download_old","download_new","detect_new","detect_old","change","risk","save","done"];
+  let lastFrac = 0, placeName = "", cached = false;
+  const setBar = v => { const x = Math.round(Math.min(1, v) * 100); bar.style.width = x + "%"; pct.textContent = x + "%"; lastFrac = Math.min(1, v); };
+  strip("run", "بدء التحليل…", 0);
+  clearArea();                                    // a new area: everything on the page will be about it
+  const rows = {};
+  let finished = false;
+  const finish = () => { finished = true; es && es.close(); setBusy(false); };
+  es = new EventSource("/api/imagery/stream?" + new URLSearchParams(params));
+  es.onmessage = m => {
+    const ev = JSON.parse(m.data);
+    let li = rows[ev.step];
+    if (!li){ li = rows[ev.step] = document.createElement("li"); stepsEl.appendChild(li); }
+    li.className = ev.status;
+    const k = ORDER.indexOf(ev.step);
+    if (k >= 0) setBar((k + (ev.status === "running" ? (ev.progress || 0.3) : 1)) / ORDER.length);
+    if (ev.step === "risk" && /^Already analysed/.test(ev.message || "")) cached = true;
+    if (ev.step !== "done") strip("run", (STEP_AR[ev.step] || ev.step) + (placeName ? " — " + placeName : ""), lastFrac);
+    if (ev.step === "dates" && ev.status === "ok" && ev.id) areaSelected(ev.id, placeName, lastCenter.lon, lastCenter.lat);
+    li.innerHTML = `<b>${STEP_AR[ev.step] || esc(ev.step)}</b><span>${esc(ev.message)}</span>` +
+                   (ev.progress != null && ev.status === "running" ? `<i style="width:${Math.round(ev.progress*100)}%"></i>` : "");
+    msgs.scrollTop = msgs.scrollHeight;
+    if (ev.step === "geocode" && ev.status === "ok"){
+      ttl.textContent = "تحليل: " + shortName(ev.name); placeName = shortName(ev.name);
+      setPlace(shortName(ev.name));
+      document.getElementById("h-sub").textContent = "جارٍ التحليل…";
+      document.getElementById("imgctl").style.display = "";
+      lastCenter = {lat: ev.lat, lon: ev.lon};
+      { const [w0, s0, e0, n0] = ev.bbox;
+        setK("k-area", +((e0 - w0) * 111.32 * Math.cos((s0 + n0) / 2 * Math.PI / 180) * (n0 - s0) * 110.57).toFixed(2)); }
+      const [w, s, e, n] = ev.bbox;
+      aoiRect && map.removeLayer(aoiRect);
+      aoiRect = L.rectangle([[s, w], [n, e]], {color:"#ffe600", weight:3, fill:false, dashArray:"8 6", interactive:false}).addTo(map);
+      map.fitBounds(aoiRect.getBounds(), {padding:[30,30]});
+    }
+    // show each image as soon as it is downloaded (detection can take minutes on a CPU)
+    if (ev.step.startsWith("download_") && ev.status === "ok" && ev.image) showImage(ev.step.slice(9), ev.image);
+    if (ev.step.startsWith("detect_") && ev.status === "ok" && ev.layer_url) showDetections(ev.layer_url, ev.step.slice(7));
+    if (ev.step === "detect_new" && ev.status === "ok"){ const m = ev.message.match(/^(\d+) buildings/); if (m) setK("k-bld", +m[1]); }
+    if (ev.step === "done"){
+      showAoi(ev.result); if (ev.result.buildings_url) showBuildings(ev.result.buildings_url); finish();
+      setAnalysisKpis(ev.result);
+      if (!currentArea || currentArea.id !== ev.result.id) areaSelected(ev.result.id, shortName(ev.result.name), ev.result.lon, ev.result.lat);
+      areaAnalysed(ev.result); loadSaved();
+      const a = ev.result.analysis || {};
+      strip("done", `اكتمل تحليل ${placeName}: ${a.new ?? 0} مبنى جديد · ${riskAr(a.risk)}`, 1);
+      card.querySelector(".body").insertAdjacentHTML("beforeend", summaryHtml(ev.result, cached));
+      st.className = "st ok"; st.textContent = "✓"; setBar(1);
+      box.open = false; box.querySelector("summary").textContent = `عرض خطوات التحليل (${stepsEl.children.length})`;
+      msgs.scrollTop = msgs.scrollHeight;
+    }
+    // stop only on errors that end the analysis (a missing plan, detector or database still ends with "done")
+    if (ev.status === "error" && !["risk", "save", "detect_new"].includes(ev.step)){
+      finish(); st.className = "st err"; st.textContent = "!"; pct.textContent = "توقف";
+      strip("err", "توقف التحليل: " + ev.message, null); document.getElementById("tb-an").textContent = "!";
+    }
+  };
+  es.onerror = () => {
+    if (finished) return;
+    const li = document.createElement("li"); li.className = "error";
+    li.innerHTML = "<b>خطأ</b><span>انقطع الاتصال بالخادم</span>"; stepsEl.appendChild(li); finish();
+  };
+}
+function summaryHtml(r, cached){
+  const a = r.analysis; if (!a) return "";
+  const when = String(r.created || "").replace("T", " ").slice(0, 16);
+  const re = cached ? `<div class="sum cached">♻️ هذه المنطقة حُللت سابقاً${when ? " (" + esc(when) + ")" : ""} – عُرضت النتيجة المحفوظة فوراً دون إعادة المعالجة.</div>` : "";
+  const m = (a.risk || "").match(/(\d+) Red, (\d+) Yellow, (\d+) Green/);
+  let h = re + `<div class="sum big"><span>${a.new} مبنى جديد (${a.new_area_m2} م²) · ${a.uncertain} غير مؤكد · ${a.unchanged} قائم سابقاً</span></div>`;
+  if (m) h += `<div class="sum"><span class="badge" style="background:${RISK.Red}">${m[1]} أحمر</span>
+      <span class="badge" style="background:${RISK.Yellow}">${m[2]} أصفر</span>
+      <span class="badge" style="background:${RISK.Green}">${m[3]} أخضر</span></div>`;
+  else if (a.risk) h += `<div class="sum"><span>${esc(a.risk)}</span></div>`;
+  return h + `<div class="sum" style="color:#666">انقر على أي مبنى في الخريطة لمعرفة نسبة الخطورة والسبب.</div>
+    <div class="sum"><button class="aibtn" onclick="explainArea()">🤖 اشرح النتائج بالذكاء الاصطناعي (LLM + MCP + RAG)</button></div>
+    <div class="sum two"><a class="aibtn rep" href="/api/aoi/${r.id}/report" target="_blank">📄 عرض تقرير المنطقة</a>
+      <a class="aibtn rep" href="/api/aoi/${r.id}/report.pdf" onclick="return downloadPdf('${r.id}', this)">⬇️ تحميل التقرير PDF</a></div>
+      <div class="pdferr" dir="auto" hidden></div>`;
+}
+// the AI explains the saved result: the LLM calls the MCP tools (analysis_buildings, analysis_process)
+// and searches the planning laws (RAG) to cite the article behind each reason
+function explainArea(){
+  setTab("qa");
+  ask("اشرح نتائج تحليل هذه المنطقة: ما المباني الأعلى خطورة ولماذا؟ ولكل سبب اذكر المادة القانونية المتعلقة به من الأنظمة.");
+}
+function showImage(label, info){
+  const aid = (info.url.match(/\/aoi\/([0-9a-f]{12})\//) || [])[1];
+  if (aid) loadContext(aid);                    // master plan + OSM of this area, while detection runs
+  if (label === "old"){                          // first image of a new search: clear the previous one
+    [...searchImgs, bLayer].forEach(l => { if (l){ map.removeLayer(l); ctrl.removeLayer(l); } }); bLayer = null;
+    searchImgs = []; clearDetections();
+  }
+  const ov = L.imageOverlay(info.url, info.bounds, {pane:"imagery", opacity:1}).addTo(map);
+  ctrl.addOverlay(ov, `صورة ${info.date}`);
+  if (label === "old"){ img22 = ov; searchImgs = [ov]; }
+  else { img26 = ov; searchImgs.push(ov); }
+  const yrs = document.querySelector(".studyctl .yrs").children;
+  yrs[label === "old" ? 0 : 1].textContent = info.date;
+  document.getElementById("swipe").value = 100; document.getElementById("showImg").checked = true;
+}
+function showAoi(r){
+  const aid = r.id; if (aid) loadContext(aid);
+  if (searchImgs.length === 2 && searchImgs[0]._url === r.old.url && searchImgs[1]._url === r.new.url){
+    map.fitBounds(r.new.bounds, {padding:[20,20]}); return;   // already on the map from the download steps
+  }
+  [...searchImgs, bLayer].forEach(l => { if (l){ map.removeLayer(l); ctrl.removeLayer(l); } }); bLayer = null;
+  img22 = L.imageOverlay(r.old.url, r.old.bounds, {pane:"imagery", opacity:1});
+  img26 = L.imageOverlay(r.new.url, r.new.bounds, {pane:"imagery", opacity:1});
+  searchImgs = [img22, img26];
+  ctrl.addOverlay(img26, `صورة ${r.new.date}`); ctrl.addOverlay(img22, `صورة ${r.old.date}`);
+  img22.addTo(map); img26.addTo(map);
+  document.getElementById("swipe").value = 100;
+  document.getElementById("showImg").checked = true;
+  document.querySelector(".studyctl .yrs").innerHTML = `<span>${esc(r.old.date)}</span><span>${esc(r.new.date)}</span>`;
+  map.fitBounds(r.new.bounds, {padding:[20,20]});
+}
+const size = () => document.getElementById("aoiSize").value;
+const quality = () => document.getElementById("quality").value;
+// changing the size re-fits the box and the images around the same place (no new place search)
+document.getElementById("aoiSize").onchange = () => {
+  if (lastCenter) runSearch({lat: lastCenter.lat.toFixed(6), lon: lastCenter.lon.toFixed(6), size: size(), quality: quality()},
+                            `نفس المكان بحجم ${document.getElementById("aoiSize").selectedOptions[0].text}`);
+};
+map.on("contextmenu", e => runSearch({lat:e.latlng.lat.toFixed(6), lon:e.latlng.lng.toFixed(6), size:size(), quality:quality()},
+                                     `حلّل هذه النقطة (${e.latlng.lat.toFixed(4)}, ${e.latlng.lng.toFixed(4)})`));
+
 function legend(){
-  const items = [["سكن أ","#fdae61"],["سكن ب","#fee08b"],["سكن ج","#fff3b0"],["تجاري","#e31a1c"],["صناعي/حرفي","#8e44ad"],
-    ["مباني عامة","#1f78b4"],["أراضي دولة","#a6cee3"],["زراعي","#b8e186"],["حديقة/خضراء","#33a02c"],["شارع مصدق","#bdbdbd"],
-    ["البلدة القديمة/آثار","#bf812d"],["مخيم","#f4a6c6"]];
-  document.getElementById("legend").innerHTML = "<b>استعمالات الأراضي</b>" +
-    items.map(([n,c])=>`<div><span style="background:${c}"></span>${n}</div>`).join("") +
-    "<b style='margin-top:6px'>المخالفات</b>" + Object.entries({Red:"أحمر - خطورة عالية",Yellow:"أصفر - مراجعة",Green:"أخضر - منخفضة"})
-    .map(([k,n])=>`<div><span style="background:${RISK[k]}"></span>${n}</div>`).join("") +
-    "<div><span style='background:#1f78b4;border-radius:50%'></span>مدرسة</div><div><span style='background:#e31a1c;border-radius:50%'></span>مرفق صحي</div>" +
-    "<div><span style='background:#c8742a;border-radius:50%'></span>نتائج السؤال</div>" +
-    "<div><span style='background:none;border:2px solid #ffe600'></span>منطقة الدراسة</div>";
+  const el = document.getElementById("legend");
+  let h = "";
+  if (ctx && ctx.landuse.length)
+    h += "<b>المخطط الهيكلي (دونم)</b>" + ctx.landuse.map(u => `<div class='it'><span style="background:${luColor(u.use)}"></span>${esc(u.use)} · ${u.dunum}</div>`).join("");
+  else if (ctx) h += "<b>المخطط الهيكلي</b><div style='color:#666'>لا يوجد مخطط مصادق هنا</div>";
+  const oc = osmCounts;
+  if (oc && (oc.schools || oc.health || oc.parks))
+    h += "<b>OpenStreetMap</b>" +
+      (oc.schools ? `<div class='it'><span style='background:#1f78b4;border-radius:50%'></span>مدرسة (${oc.schools})</div>` : "") +
+      (oc.health ? `<div class='it'><span style='background:#e31a1c;border-radius:50%'></span>مرفق صحي (${oc.health})</div>` : "") +
+      (oc.parks ? `<div class='it'><span style='background:#1a9850'></span>حديقة / ملعب (${oc.parks})</div>` : "");
+  h += "<b>المباني</b>" +
+    "<div class='it'><span style='background:#00d5ff55;border:2px solid #00d5ff'></span>اكتشفها geoai (أثناء التحليل)</div>" +
+    Object.entries({Red:"جديد - خطورة عالية", Yellow:"جديد - تحتاج مراجعة", Green:"جديد - خطورة منخفضة"})
+    .map(([k,n])=>`<div class='it'><span style="background:${RISK[k]}"></span>${n}</div>`).join("") +
+    "<div class='it'><span style='background:none;border:2px dashed #e0a526'></span>تغير غير مؤكد</div>" +
+    "<div class='it'><span style='background:none;border:1px solid #bbb'></span>مبنى قائم سابقاً</div>" +
+    "<div style='color:#666'>بجانب المبنى: رقمه · نسبة الخطورة (من 10% فأكثر)</div>" +
+    "<div class='it'><span style='background:none;border:2px dashed #ffe600'></span>حدود المنطقة المحللة</div>";
+  const closed = el.classList.contains("closed");
+  el.innerHTML = `<div class="lg-h">دليل الخريطة</div><div class="lg-b">${h}</div>`;
+  el.style.display = ""; el.classList.toggle("closed", closed);
+  el.querySelector(".lg-h").onclick = () => el.classList.toggle("closed");
 }
 
 let resultLayer = null;
@@ -271,14 +736,14 @@ function showResults(fc){
 }
 
 /* ---------------- KPIs + status ---------------- */
-async function loadStats(){
-  try{
-    const s = await (await fetch("/api/stats")).json();
-    const set = (id,v)=> document.getElementById(id).textContent = (v ?? "–").toLocaleString("ar-EG");
-    set("k-area", s.area_km2); set("k-new", s.new_buildings);
-    set("k-red", s.risk?.Red || 0); set("k-yel", s.risk?.Yellow || 0);
-    set("k-sch", s.schools); set("k-hl", s.health); set("k-pk", s.parks_dunum);
-  }catch(e){ console.warn(e); }
+let currentArea = null;
+const setK = (id, v) => document.getElementById(id).textContent = (typeof v === "number") ? v.toLocaleString("ar-EG") : (v ?? "–");
+function setAnalysisKpis(r){
+  const a = r.analysis; if (!a) return;
+  setK("k-bld", a.new + a.uncertain + a.unchanged); setK("k-new", a.new);
+  document.getElementById("l-new").textContent = `جديدة ${r.old.date.slice(0,4)}–${r.new.date.slice(0,4)}`;
+  const m = (a.risk || "").match(/(\d+) Red, (\d+) Yellow/);
+  setK("k-red", m ? +m[1] : "–"); setK("k-yel", m ? +m[2] : "–");
 }
 async function loadHealth(){
   const dot=(id,ok)=>{const d=document.getElementById(id); d.className="dot "+(ok?"ok":"bad");};
@@ -294,53 +759,178 @@ async function loadHealth(){
   }catch(e){ ["st-llm","st-db","st-rag","st-mcp"].forEach(i=>dot(i,false)); }
 }
 
-/* ---------------- chat ---------------- */
-const msgs = document.getElementById("msgs"), q = document.getElementById("q"), send = document.getElementById("send");
+/* ---------------- sidebar: analysis tab + questions tab ---------------- */
+const msgsAn = document.getElementById("msgs-an"), msgsQa = document.getElementById("msgs-qa");
+const qAn = document.getElementById("q-an"), qQa = document.getElementById("q-qa"), sendQa = document.getElementById("send-qa");
+let msgs = msgsAn;                                  // where add() writes by default (analysis cards)
 let history = [];
-function add(html, cls){ const d=document.createElement("div"); d.className="msg "+cls; d.innerHTML=html; msgs.appendChild(d); msgs.scrollTop=msgs.scrollHeight; return d; }
+function add(html, cls, box){ box = box || msgs; const d=document.createElement("div"); d.className="msg "+cls; d.innerHTML=html;
+  box.appendChild(d); box.scrollTop=box.scrollHeight; return d; }
+let tab = "an";
+function setTab(t){
+  tab = t;
+  document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === t));
+  document.getElementById("pane-an").classList.toggle("on", t === "an");
+  document.getElementById("pane-qa").classList.toggle("on", t === "qa");
+  if (t === "an" && !busy) document.getElementById("tb-an").textContent = "";
+  (t === "an" ? qAn : qQa).focus();
+}
+document.querySelectorAll("#tabs button").forEach(b => b.onclick = () => setTab(b.dataset.tab));
+document.getElementById("progstrip").onclick = () => setTab("an");
+
+/* progress strip (visible from both tabs) */
+function strip(state, text, frac){
+  const el = document.getElementById("progstrip");
+  el.className = "progstrip show" + (state === "done" ? " done" : state === "err" ? " err" : "");
+  document.getElementById("ps-text").textContent = text;
+  document.getElementById("ps-pct").textContent = frac == null ? "" : Math.round(frac * 100) + "%";
+  document.getElementById("ps-bar").style.width = Math.round((frac ?? 1) * 100) + "%";
+}
+
+/* ready questions for the selected area (from the project requirements) */
+const GENERAL_Q = ["ما الارتدادات ونسبة البناء المسموحة في منطقة سكن ب حسب النظام؟",
+  "هل يجوز البناء على أرض مخصصة كشارع مصدق؟ وما عقوبة البناء دون ترخيص؟", "ما الأماكن التي تم تحليلها حتى الآن؟"];
+function areaQuestions(){
+  const res = (ctx && ctx.landuse || []).map(u => u.use).find(u => u.includes("سكن")) || "سكن ب";
+  return ["ما استعمال الأرض المخطط في مركز المنطقة؟",
+    "ما مساحة ونسبة كل استعمال أرض في المنطقة؟",
+    "أظهر المناطق السكنية والتجارية في المنطقة",
+    "أين أكبر ثلاث مناطق خضراء في المنطقة؟",
+    "ما المدارس الواقعة ضمن 500 متر من مركز المنطقة؟",
+    "ما أقرب مركز صحي أو مستشفى من مركز المنطقة؟",
+    "كم حديقة أو ملعب في المنطقة؟",
+    "ما مجموع أطوال الطرق في المنطقة حسب النوع؟",
+    "ما المناطق السكنية التي تبعد أكثر من 500 متر عن المدارس؟",
+    `ماذا يعني تصنيف "${res}" وما اشتراطات البناء فيه حسب النظام؟`];
+}
+const VIOLATION_Q = ["ما المباني الخطرة في هذه المنطقة ولماذا؟", "كيف تم تحليل هذه المنطقة؟ اشرح الخطوات"];
+let analysisDone = false;
+function renderQaChips(){
+  const box = document.getElementById("chips-qa");
+  const name = currentArea ? esc(currentArea.name) : "";
+  let h = currentArea
+    ? `<div class="lbl">أسئلة عن ${name}</div>`
+    : `<div class="lbl">أسئلة عن المنطقة — <span style="color:var(--accent-2)">اختر منطقة أولاً من تبويب التحليل لتفعيلها</span></div>`;
+  h += areaQuestions().map(x => `<button class="chip${currentArea ? "" : " off"}" data-k="area">${esc(x)}</button>`).join("");
+  if (currentArea)
+    h += `<div class="lbl">المخالفات ${analysisDone ? "" : "(تظهر عند انتهاء التحليل)"}</div>` +
+         (analysisDone ? VIOLATION_Q.map(x => `<button class="chip v">${esc(x)}</button>`).join("") : "");
+  h += `<div class="lbl">أسئلة عامة عن الأنظمة والقوانين</div>` + GENERAL_Q.map(x => `<button class="chip">${esc(x)}</button>`).join("");
+  box.innerHTML = h;
+  box.querySelectorAll(".chip").forEach(b => b.onclick = () => {
+    if (b.classList.contains("off")){ setTab("an"); return; }
+    ask(b.textContent);
+  });
+  const n = box.querySelectorAll(".chip:not(.off)").length;
+  document.getElementById("qbox-s").textContent = currentArea ? `❓ أسئلة جاهزة عن ${currentArea.name} (${n})` : `❓ أسئلة جاهزة (${n} متاحة · 10 بعد اختيار منطقة)`;
+}
+// called by the analysis: the area is known (questions work from now on) / the violations are ready
+function areaSelected(id, name, lon, lat){
+  currentArea = {id, name, lon, lat}; analysisDone = false; history = [];
+  document.getElementById("areabar-t").textContent = name;
+  document.getElementById("tb-qa").textContent = "●";
+  add(`<div class="body">📍 المنطقة المختارة الآن: <b>${esc(name)}</b>.<br>يمكنك السؤال عنها الآن: المخطط الهيكلي، المدارس،
+       المرافق الصحية، الحدائق والطرق. أسئلة المخالفات تُضاف عند انتهاء التحليل.</div>`, "bot", msgsQa);
+  renderQaChips();
+}
+function riskAr(t){
+  const m = String(t || "").match(/(\d+) Red, (\d+) Yellow, (\d+) Green/);
+  return m ? `${m[1]} أحمر، ${m[2]} أصفر، ${m[3]} أخضر` : (String(t || "").includes("no approved") ? "لا يوجد مخطط هيكلي مصادق" : (t || ""));
+}
+function areaAnalysed(r){
+  analysisDone = true; renderQaChips();
+  const a = r.analysis || {};
+  add(`<div class="body">✓ اكتمل تحليل المخالفات: ${a.new ?? 0} مبنى جديد (${esc(riskAr(a.risk))}).<br>
+       يمكنك الآن السؤال عن المباني الخطرة وأسبابها.</div>`, "bot", msgsQa);
+  const t = document.getElementById("tb-an");
+  if (tab !== "an"){ t.textContent = "✓"; t.className = "tb ok"; } else { t.textContent = ""; t.className = "tb"; }
+}
 
 function renderAnswer(r){
-  const steps = (r.steps||[]).map(s=>`<div class="step"><b>${esc(s.tool)}</b> · ${s.ms} ms ${s.error?'<span style="color:#c0392b">· خطأ</span>':''}
-      <code>${esc(JSON.stringify(s.args))}</code></div>`).join("");
-  const cites = (r.citations||[]).map(c=>`<div class="cite"><a href="${esc(c.url)}" target="_blank">${esc(c.citation)}</a>
-      <p>${esc(c.snippet)}…</p></div>`).join("");
-  const srcs = (r.sources||[]).map(s=>`<div class="src">• ${esc(s.title||s.layer)} — ${esc(s.source||"")}${s.data_date?` (${esc(s.data_date)})`:""}</div>`).join("");
-  return `<div class="body">${marked.parse(r.answer || "لم يتم توليد إجابة.")}</div>
-    <div class="meta"><span>${esc(r.model)}</span><span>${r.seconds} ث</span><span>${(r.steps||[]).length} استدعاء أداة</span>
-      ${r.map?.features?.length ? `<span>${r.map.features.length} عنصر على الخريطة</span>`:""}</div>
-    ${cites?`<details open><summary>النصوص القانونية المستخدمة (${r.citations.length})</summary>${cites}</details>`:""}
-    ${srcs?`<details><summary>مصادر البيانات</summary>${srcs}</details>`:""}
-    ${steps?`<details><summary>خطوات الأدوات (MCP)</summary>${steps}</details>`:""}`;
+  const steps = r.steps || [], nMap = r.map?.features?.length || 0;
+  const srcNames = [...new Set((r.sources || []).map(x => String(x.source || x.title || x.layer).split("(")[0].trim()).filter(Boolean))];
+  const cites = (r.citations || []).map(c => `<div class="cite"><a href="${esc(c.url)}" target="_blank">${esc(c.citation)}</a>
+      <p>${esc(String(c.snippet || "").slice(0, 220))}…</p></div>`).join("");
+  const tools = steps.map(x => `<div class="step"><b>${esc(x.tool)}</b> <span>${x.ms} ms</span>${x.error ? ' <span class="e">خطأ</span>' : ""}
+      <code>${esc(JSON.stringify(x.args))}</code></div>`).join("");
+  return `<div class="body ans">
+      <div class="ans-text">${marked.parse(r.answer || "لم يتم توليد إجابة.")}</div>
+      ${cites ? `<div class="ans-sec"><div class="ans-h">📜 النصوص القانونية (${r.citations.length})</div>${cites}</div>` : ""}
+      <div class="ans-foot">
+        ${srcNames.length ? `<span>📊 المصادر: ${srcNames.map(esc).join(" · ")}</span>` : ""}
+        ${nMap ? `<span>🗺️ ${nMap} على الخريطة</span>` : ""}
+        <span>⏱️ ${r.seconds} ث</span>
+      </div>
+      ${steps.length ? `<details class="ans-tools"><summary>🔧 أدوات MCP المستخدمة: ${[...new Set(steps.map(x => x.tool))].map(esc).join("، ")}</summary>${tools}</details>` : ""}
+    </div>`;
 }
 
 async function ask(text){
-  if (!text.trim()) return;
-  document.getElementById("chips").style.display = "none";
-  add(esc(text), "user");
-  const wait = add('<div class="typing"><i></i><i></i><i></i> يفكر ويستعلم من قاعدة البيانات والأنظمة…</div>', "bot");
-  send.disabled = true; q.value = "";
+  text = (text || "").trim(); if (!text) return;
+  setTab("qa");
+  document.getElementById("qbox").open = false;          // give the answer the full height
+  add(esc(text), "user", msgsQa);
+  const wait = add('<div class="typing"><i></i><i></i><i></i> يفكر ويستعلم من الخرائط والأنظمة…</div>', "bot", msgsQa);
+  sendQa.disabled = true; qQa.value = "";
+  const ctxLine = currentArea ? `[المنطقة المختارة: ${currentArea.name} — area_id: ${currentArea.id} — المركز: ${(+currentArea.lon).toFixed(5)}, ${(+currentArea.lat).toFixed(5)} — تحليل المخالفات: ${analysisDone ? "مكتمل" : "جارٍ"}]\n` : "";
   try{
     const res = await fetch("/api/chat", {method:"POST", headers:{"Content-Type":"application/json"},
-      body: JSON.stringify({message:text, history})});
+      body: JSON.stringify({message: ctxLine + text, history})});
     const r = await res.json();
     if (!res.ok) throw new Error(r.detail || res.statusText);
     wait.innerHTML = renderAnswer(r);
     showResults(r.map);
-    history.push({role:"user", content:text}, {role:"assistant", content:r.answer||""});
+    history.push({role:"user", content:ctxLine + text}, {role:"assistant", content:r.answer||""});
   }catch(e){
     wait.innerHTML = `<div class="body" style="border-color:#c0392b">⚠️ ${esc(e.message)}</div>`;
   }
-  send.disabled = false; msgs.scrollTop = msgs.scrollHeight; q.focus();
+  sendQa.disabled = false; msgsQa.scrollTop = msgsQa.scrollHeight; qQa.focus();
 }
 
-document.getElementById("f").addEventListener("submit", e => { e.preventDefault(); ask(q.value); });
-q.addEventListener("keydown", e => { if (e.key==="Enter" && !e.shiftKey){ e.preventDefault(); ask(q.value); } });
-document.getElementById("clear").onclick = () => { history=[]; msgs.innerHTML=""; add('<div class="body">محادثة جديدة. اسأل ما تشاء عن نابلس.</div>',"bot"); showResults(null);
-  document.getElementById("chips").style.display = "flex"; };
-document.getElementById("chips").innerHTML = EXAMPLES.map(e=>`<button class="chip">${esc(e)}</button>`).join("");
-document.querySelectorAll(".chip").forEach(b => b.onclick = () => ask(b.textContent));
+/* saved areas: go back to any analysed area with one click (the saved result opens instantly) */
+const FIRST_STUDY = {pin:true, name:"منطقة الدراسة الأولى – الجنيد / جامعة النجاح", lat:32.23075, lon:35.2230, size_m:1200, quality:"accurate"};
+let savedAreas = [];
+async function loadSaved(){
+  try{ savedAreas = (await (await fetch("/api/areas")).json()).areas || []; }catch(e){ savedAreas = []; }
+  const near = a => Math.abs(a.lat - FIRST_STUDY.lat) < 0.002 && Math.abs(a.lon - FIRST_STUDY.lon) < 0.002;
+  const first = savedAreas.find(near);
+  const list = [first ? {...first, pin:true, name:FIRST_STUDY.name} : FIRST_STUDY, ...savedAreas.filter(a => a !== first)];
+  const box = document.getElementById("chips-saved");
+  box.innerHTML = list.map((a, i) => {
+    const counts = a.new == null ? "<small>لم تُحلل بعد</small>"
+      : `${a.red ? `<span class="rd">${a.red}●</span>` : ""}${a.yellow ? `<span class="yl">${a.yellow}●</span>` : ""}<small>${a.size_m} م · ${esc((a.created || "").slice(0, 10))}</small>`;
+    return `<button class="chip saved${a.pin ? " pin" : ""}${currentArea && a.id && currentArea.id === a.id ? " cur" : ""}" data-i="${i}">${a.pin ? "⭐ " : "📍 "}${esc(a.name)} ${counts}</button>`;
+  }).join("");
+  box.querySelectorAll(".chip").forEach(b => b.onclick = () => goSaved(list[+b.dataset.i]));
+  document.getElementById("saved-s").textContent = `📌 المناطق المحللة (${savedAreas.length}) – انقر للعودة إليها`;
+}
+function goSaved(a){
+  if (busy){ busyNotice(); return; }
+  const sel = document.getElementById("aoiSize");
+  if (![...sel.options].some(o => +o.value === +a.size_m)) sel.add(new Option(`${a.size_m} م`, a.size_m));
+  sel.value = a.size_m; document.getElementById("quality").value = a.quality || "accurate";
+  runSearch({lat: a.lat, lon: a.lon, size: a.size_m, quality: a.quality || "accurate", label: a.name}, "العودة إلى: " + a.name);
+}
 
-legend(); loadStudyArea(); loadLayers(); loadStats(); loadHealth(); setInterval(loadHealth, 30000);
+/* inputs */
+const PLACES = ["عصيرة الشمالية", "رفيديا، نابلس", "بيت وزن", "تل، نابلس", "عوريف", "بيتا"];
+function analyse(text){
+  text = (text || "").trim(); if (!text) return;
+  if (busy){ busyNotice(); return; }
+  qAn.value = ""; runSearch({q:text, size:size(), quality:quality()}, "حلّل: " + text);
+}
+document.getElementById("chips-an").innerHTML = PLACES.map(e => `<button class="chip">${esc(e)}</button>`).join("");
+document.querySelectorAll("#chips-an .chip").forEach(b => b.onclick = () => analyse(b.textContent));
+document.getElementById("f-an").addEventListener("submit", e => { e.preventDefault(); analyse(qAn.value); });
+qAn.addEventListener("keydown", e => { if (e.key==="Enter" && !e.shiftKey){ e.preventDefault(); analyse(qAn.value); } });
+document.getElementById("f-qa").addEventListener("submit", e => { e.preventDefault(); ask(qQa.value); });
+qQa.addEventListener("keydown", e => { if (e.key==="Enter" && !e.shiftKey){ e.preventDefault(); ask(qQa.value); } });
+document.getElementById("clear").onclick = () => { history = []; msgsQa.innerHTML = ""; showResults(null);
+  add('<div class="body">محادثة جديدة. اسأل عن المنطقة المختارة أو عن الأنظمة والقوانين.</div>', "bot", msgsQa); };
+renderQaChips();
+loadSaved();
+
+loadHealth(); setInterval(loadHealth, 30000);
 </script>
 </body>
 </html>

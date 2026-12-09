@@ -75,6 +75,27 @@ copy env.example .env                                              # then put yo
   `.venv\Scripts\python src\rag\ingest.py`. Put extra PDFs (e.g. Nablus plan rules) in `data/docs/`.
 - **Dashboard:** `.venv\Scripts\python src\dashboard\app.py` → open <http://127.0.0.1:8000>
   (Arabic chat + map + KPIs; the chat needs Ollama and the database).
+- **Saving each analysis:** run `sql/create_analysis_tables.sql` in pgAdmin (replace `CHANGE_ME` with your own
+  password) and put `PGWRITER_USER` / `PGWRITER_PASSWORD` in `.env`.
+- **Building detection in the dashboard:** `pip install geoai-py torch torchvision` (CPU is fine; a GPU is faster).
+
+### What the dashboard does (any place in Palestine)
+
+1. Search a place name (Palestinian localities only) or right-click the map → a study box of 500 / 800 / 1200 m.
+2. Two Esri Wayback images (newest and ~4 years older) are downloaded and cropped to the box.
+3. geoai (Mask R-CNN) outlines the buildings of both images ("accurate" = 4 rotated runs, "fast" = 1 run).
+4. Each building is compared with the old image → new / uncertain / unchanged.
+5. New buildings are checked against the approved GeoMOLG master plan → risk 0–100 % (Red / Yellow / Green);
+   only buildings above 20 % are coloured on the map.
+6. Results are stored in PostGIS (`analyses`, `analysis_steps`, `analysis_buildings`) and cached in
+   `data/cache/aoi/<id>/`, so an area searched again (or chosen from the saved-areas list) opens instantly.
+7. Everything on the page (KPIs, layers, master plan, OSM roads / schools / health / parks) is about the selected area.
+8. Questions tab: 10 ready questions; the selected area is sent to the LLM, which uses the MCP `area_*` tools
+   (they work before the violation analysis finishes) and the RAG for the regulations.
+9. Area report (web page + PDF, `pip install reportlab arabic-reshaper python-bidi`): answers the project questions
+   1–26 for the area where data exist (land use, services, roads, buildings, regulation tables with page citations),
+   states missing data (parcels, neighbourhoods, PCBS), lists every new building with its risk, the layer catalogue,
+   the data checks and the method.
 
 Never commit `.env` — it holds your database password (it is in `.gitignore`).
 
@@ -94,17 +115,19 @@ src/
   download_imagery.py, preprocess.py, detect_buildings.py, verify_change.py, risk_check.py   detection pipeline
   get_nablus_osm.py, get_nablus_boundary.py, get_geomolg_admin.py, load_to_postgis.py         data foundation (run in QGIS)
   style_*.py                 QGIS styling scripts
-  mcp_server/server.py       MCP server (10 read-only tools)
+  mcp_server/server.py       MCP server (19 read-only tools: layers, land use, distances, analyses, area_*, regulations)
+  pipeline/                  dashboard pipeline: imagery, detect, change, risk, store, context, area_tools, report
   rag/                       law download, chunking, hybrid search
   dashboard/                 FastAPI + Leaflet Arabic dashboard
 notebooks/detect_buildings_colab.ipynb   building detection on Google Colab (GPU)
-sql/                         PostGIS SQL (read-only user, checks)
+sql/                         PostGIS SQL (read-only user, analysis tables + writer user, checks)
 docs/                        preview image
 ```
 
 **Not included:** `data/raw/vectors/master_plan.gpkg` (all 57,118 GeoMOLG plan zones of Palestine, 163 MB — over
-GitHub's 100 MB limit; not needed by the project). Download it from the GeoMOLG ArcGIS REST service
-`UrbanMasterPlans_Approved_03/MapServer/1` if you need other cities.
+GitHub's 100 MB limit). The dashboard needs it to check areas outside Nablus: download it from the GeoMOLG ArcGIS
+REST service `UrbanMasterPlans_Approved_03/MapServer/1` and save it to `data/raw/vectors/master_plan.gpkg`
+(EPSG:28191). Also not included: `data/cache/` (images and results of the areas you search).
 
 ## 6. Data sources and credits
 

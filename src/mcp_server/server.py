@@ -42,7 +42,11 @@ mcp = _Server(
         "Use search_places to turn a place name into coordinates. Always cite the sources returned. "
         "osm_buildings is incomplete - never use it to count buildings. "
         "For any legal question (setbacks, building ratio, floors, permits, violations) call search_regulations "
-        "and cite the law and article number."
+        "and cite the law and article number. "
+        "Places analysed live from the dashboard (any Palestinian town or village) are in list_analyses, "
+        "analysis_buildings and analysis_process: use them for questions about a searched place, its new "
+        "buildings, their risk and how the result was produced. When the user message starts with "
+        "[المنطقة المختارة … area_id: …] use the area_* tools with that area_id for questions about the selected area."
     ),
 )
 
@@ -318,6 +322,156 @@ def violation_risks(risk: str | None = None, min_score: float = 0, limit: int = 
             "sources": _source(t, "landuse")}
 
 
+# ----------------------------------------------------------------------------- live analyses (dashboard search)
+ANALYSIS_NOTE = ("Live analysis: two Esri Wayback images -> geoai building detection -> change check -> approved "
+                 "master plan (GeoMOLG) -> risk 0-100 %. Potential violations for review, not confirmed ones.")
+
+
+def _analysis_id(analysis_id=None, place=None):
+    """Latest analysis matching an id or a place name (Arabic or English, part of the name is enough)."""
+    if analysis_id:
+        rows = _q("SELECT analysis_id FROM public.analyses WHERE analysis_id = %s", (analysis_id,))
+    elif place:
+        rows = _q("SELECT analysis_id FROM public.analyses WHERE place_name ILIKE %s "
+                  "ORDER BY created_at DESC LIMIT 1", (f"%{place.strip()}%",))
+    else:
+        rows = _q("SELECT analysis_id FROM public.analyses ORDER BY created_at DESC LIMIT 1")
+    if not rows:
+        raise ValueError("No analysed place matches. Call list_analyses to see the analysed places.")
+    return rows[0]["analysis_id"]
+
+
+_ANALYSIS_COLS = ("analysis_id, place_name, round(lat::numeric,6) AS lat, round(lon::numeric,6) AS lon, size_m, "
+                  "old_date, new_date, quality, n_new, n_uncertain, n_unchanged, n_red, n_yellow, n_green, "
+                  "new_area_m2, plan_found, communities, summary, risk_summary, seconds, created_at")
+
+
+@mcp.tool()
+def list_analyses(place: str | None = None, limit: int = 20) -> dict:
+    """Places analysed live from the dashboard search (newest first): place name, image dates (old/new),
+    counts of new / uncertain / unchanged buildings, Red / Yellow / Green counts, master-plan community.
+    place: optional part of the name to filter (Arabic or English)."""
+    if place:
+        rows = _q(f"SELECT {_ANALYSIS_COLS} FROM public.analyses WHERE place_name ILIKE %s "
+                  "ORDER BY created_at DESC LIMIT %s", (f"%{place.strip()}%", min(limit, MAX_ROWS)))
+    else:
+        rows = _q(f"SELECT {_ANALYSIS_COLS} FROM public.analyses ORDER BY created_at DESC LIMIT %s",
+                  (min(limit, MAX_ROWS),))
+    return {"count": len(rows), "results": rows, "note": ANALYSIS_NOTE,
+            "sources": [{"layer": "analyses", "source": "Esri World Imagery Wayback; geoai; GeoMOLG master plans"}]}
+
+
+@mcp.tool()
+def analysis_buildings(place: str | None = None, analysis_id: str | None = None, risk: str | None = None,
+                       change_type: str | None = None, building_id: int | None = None,
+                       min_score: float = 0, limit: int = 20) -> dict:
+    """Buildings of an analysed place (latest analysis of `place`, or `analysis_id`), highest risk first:
+    change_type (new / uncertain / unchanged), risk (Red / Yellow / Green), risk_score 0-100 %, master-plan zone,
+    reasons in Arabic and English, area and location. Filter with risk, change_type or one building_id
+    (the number shown on the map, e.g. #44). By default unchanged buildings are left out."""
+    aid = _analysis_id(analysis_id, place)
+    w, params = ["b.analysis_id = %s"], [aid]
+    if building_id is not None:
+        w.append("b.building_id = %s"); params.append(int(building_id))
+    else:
+        if change_type:
+            w.append("b.change_type = %s"); params.append(change_type)
+        else:
+            w.append("b.change_type <> 'unchanged'")
+        if risk:
+            w.append("b.risk = %s"); params.append(risk)
+        if min_score:
+            w.append("coalesce(b.risk_score,0) >= %s"); params.append(min_score)
+    rows = _q("SELECT b.building_id, b.change_type, b.risk, b.risk_score, round(b.area_m2::numeric,1) AS area_m2, "
+              "b.zone, b.community, b.plan_year, b.restricted_zone, b.restricted_share, b.outside_plan_share, "
+              "b.dist_approved_road_m, b.certainty, b.severity, b.size_factor, b.plan_clarity, "
+              "b.reason_ar, b.reason_en, b.change_reason_ar, b.change_reason_en, "
+              "round(ST_X(ST_Transform(ST_PointOnSurface(b.geom),4326))::numeric,6) AS lon, "
+              "round(ST_Y(ST_Transform(ST_PointOnSurface(b.geom),4326))::numeric,6) AS lat "
+              f"FROM public.analysis_buildings b WHERE {' AND '.join(w)} "
+              "ORDER BY coalesce(b.risk_score,0) DESC, b.building_id LIMIT %s", params + [min(limit, MAX_ROWS)])
+    head = _q(f"SELECT {_ANALYSIS_COLS} FROM public.analyses WHERE analysis_id = %s", (aid,))
+    return {"analysis": head[0] if head else {"analysis_id": aid}, "count": len(rows), "results": rows,
+            "units": "area m2; risk_score % = certainty x severity x size x plan clarity", "note": ANALYSIS_NOTE,
+            "sources": [{"layer": "analysis_buildings",
+                         "source": "geoai on Esri Wayback imagery; approved master plans (GeoMOLG)"}]}
+
+
+@mcp.tool()
+def analysis_process(place: str | None = None, analysis_id: str | None = None) -> dict:
+    """How the result of an analysed place was produced: every step in order (place search, image dates,
+    downloads, building detection in both images, change check, master-plan check, saving) with its message."""
+    aid = _analysis_id(analysis_id, place)
+    steps = _q("SELECT step_no, step, status, message, created_at FROM public.analysis_steps "
+               "WHERE analysis_id = %s ORDER BY step_no", (aid,))
+    head = _q(f"SELECT {_ANALYSIS_COLS} FROM public.analyses WHERE analysis_id = %s", (aid,))
+    return {"analysis": head[0] if head else {"analysis_id": aid}, "steps": steps, "note": ANALYSIS_NOTE}
+
+
+# ----------------------------------------------------------------------------- the SELECTED study area (any place)
+# The dashboard sends the selected area at the start of each question: [المنطقة المختارة: … — area_id: …].
+# These tools work as soon as the area is chosen (before the building analysis has finished).
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+
+
+def _area_tool(fn, *args, **kw):
+    try:
+        import pipeline  # noqa: F401  (also fixes PostgreSQL's PROJ_LIB for geopandas)
+        from pipeline import area_tools
+        return getattr(area_tools, fn)(*args, **kw)
+    except FileNotFoundError:
+        return {"error": "Unknown area_id. Ask the user to choose an area (place name or right-click on the map)."}
+    except Exception as e:
+        return {"error": f"{type(e).__name__}: {e}"}
+
+
+@mcp.tool()
+def area_summary(area_id: str) -> dict:
+    """Selected study area: size, image dates, master-plan communities and the AREA and PERCENTAGE of every
+    planned land-use category (dunams), plus the part outside the approved master plan. Use for
+    'ما مساحة ونسبة كل استعمال أرض؟' and as a first overview of the area."""
+    return _area_tool("area_summary", area_id)
+
+
+@mcp.tool()
+def area_landuse_at_point(area_id: str, lon: float | None = None, lat: float | None = None) -> dict:
+    """Planned land use (GeoMOLG master plan) at a point of the selected area: designation, community, plan
+    approval year and reference. Without lon/lat it uses the centre of the selected area."""
+    return _area_tool("landuse_at_point", area_id, lon, lat)
+
+
+@mcp.tool()
+def area_landuse_zones(area_id: str, kind: str | None = None, words: list[str] | None = None, top_n: int = 10) -> dict:
+    """Master-plan zones of the selected area, largest first, with area in dunams and their shapes for the map.
+    kind: residential, commercial, industrial, green, agricultural, public, roads, archaeology.
+    words: Arabic category words, e.g. ["سكن ب"]. Use for 'أظهر المناطق السكنية والتجارية' and
+    'أكبر ثلاث مناطق خضراء' (kind=green, top_n=3)."""
+    return _area_tool("landuse_zones", area_id, kind, words, top_n)
+
+
+@mcp.tool()
+def area_nearby_facilities(area_id: str, kind: str = "schools", lon: float | None = None, lat: float | None = None,
+                           radius_m: float | None = None, limit: int = 10) -> dict:
+    """OpenStreetMap schools / health facilities / parks of the selected area with straight-line distance (m)
+    from a point (default: centre of the area), nearest first. kind: schools, health, parks.
+    Use radius_m for 'المدارس ضمن 500 متر', limit=1 for 'أقرب مركز صحي', kind=parks for parks and playgrounds."""
+    return _area_tool("nearby_facilities", area_id, kind, lon, lat, radius_m, limit)
+
+
+@mcp.tool()
+def area_road_lengths(area_id: str) -> dict:
+    """Total length (km) of the OpenStreetMap roads in the selected area, by road type."""
+    return _area_tool("road_lengths", area_id)
+
+
+@mcp.tool()
+def area_zones_far_from_facilities(area_id: str, kind: str = "schools", distance_m: float = 500,
+                                   zone_kind: str = "residential") -> dict:
+    """Planned zones (default residential) of the selected area that are MORE than distance_m from mapped
+    facilities (default schools): area in dunams and shapes for the map."""
+    return _area_tool("zones_far_from_facilities", area_id, kind, distance_m, zone_kind)
+
+
 @mcp.tool()
 def feature_geometry(layer: str, lon: float, lat: float, max_distance_m: float = 50) -> dict:
     """GeoJSON geometry (WGS84) and attributes of the feature of `layer` nearest to a location, for drawing on a map."""
@@ -364,6 +518,9 @@ def _selftest():
         ("features_within_distance(schools,1000m)", lambda: features_within_distance("osm_schools", lon, lat, 1000)["count"]),
         ("aggregate_by(landuse) top 5", lambda: aggregate_by("landuse", "landuse_arabic")["groups"][:5]),
         ("violation_risks(Red)", lambda: violation_risks("Red")["results"]),
+        ("list_analyses", lambda: [(r["place_name"], r["summary"]) for r in list_analyses(limit=5)["results"]]),
+        ("analysis_buildings (latest)", lambda: [(r["building_id"], r["risk"], r["risk_score"])
+                                                 for r in analysis_buildings(limit=5)["results"]]),
     ]
     ok = 0
     for name, fn in tests:
